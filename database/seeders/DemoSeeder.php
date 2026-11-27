@@ -45,13 +45,13 @@ class DemoSeeder extends Seeder
         $this->stock = app(StockService::class);
         $this->sales = app(SaleService::class);
 
-        if ($old = Tenant::where('slug', 'demo')->first()) {
+        foreach (Tenant::whereIn('slug', ['demo', 'brooklyn-mart'])->get() as $old) {
             $old->delete();
         }
         User::whereIn('email', ['admin@demo.com', 'manager@demo.com', 'staff@demo.com', 'emily@demo.com', 'james@demo.com'])->delete();
 
         $result = app(TenantProvisioner::class)->provision(
-            ['name' => 'Brooklyn Mart', 'slug' => 'demo', 'phone' => '(718) 555-0142', 'address' => '245 Atlantic Ave, Brooklyn, NY 11201', 'email' => 'hello@brooklynmart.demo', 'branch_name' => 'Brooklyn Flagship'],
+            ['name' => 'Brooklyn Mart', 'slug' => 'brooklyn-mart', 'phone' => '(718) 555-0142', 'address' => '245 Atlantic Ave, Brooklyn, NY 11201', 'email' => 'hello@brooklynmart.demo', 'branch_name' => 'Brooklyn Flagship'],
             ['name' => 'Michael Carter', 'email' => 'admin@demo.com', 'password' => 'password', 'phone' => '(718) 555-0100'],
             Plan::where('slug', 'business')->first(),
             'active',
