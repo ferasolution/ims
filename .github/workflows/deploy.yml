@@ -38,6 +38,9 @@ jobs:
           npm install --no-audit --no-fund
           npm run build
 
+      - name: Stamp deploy version (server runs new migrations on first visit)
+        run: echo "${{ github.sha }}" > bootstrap/deploy-version
+
       - name: Upload to server over FTP
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
@@ -61,19 +64,3 @@ jobs:
             storage/framework/views/*.php
             storage/framework/cache/data/**
             public/uploads/**
-
-      - name: Run new migrations and clear caches on server
-        env:
-          APP_URL: ${{ secrets.APP_URL }}
-          DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
-        run: |
-          if [ -n "$APP_URL" ] && [ -n "$DEPLOY_KEY" ]; then
-            curl -fsS -X POST "$APP_URL/deploy/refresh" \
-              -H "X-Deploy-Key: $DEPLOY_KEY" \
-              -H "Accept: application/json" \
-              -H "Content-Type: application/json" \
-              -A "Mozilla/5.0 (X11; Linux x86_64) FeraDeploy/1.0" \
-              -d '{}' || echo "Refresh call failed (app may not be installed yet)"
-          else
-            echo "APP_URL or DEPLOY_KEY secret not set, skipping"
-          fi

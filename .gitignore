@@ -17,3 +17,5 @@ yarn-error.log
 /.vscode
 /.fleet
 .DS_Store
+/bootstrap/deploy-version
+/storage/deployed-version

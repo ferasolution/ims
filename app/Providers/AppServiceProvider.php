@@ -19,6 +19,10 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Schema::defaultStringLength(191);
+
+        if (! $this->app->runningInConsole()) {
+            $this->app->booted(fn () => \App\Support\AutoMigrate::run());
+        }
         Model::preventLazyLoading(false);
 
         // "can:products.view" style checks resolve against the user's role permissions.
