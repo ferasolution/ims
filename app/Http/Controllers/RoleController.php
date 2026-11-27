@@ -15,7 +15,7 @@ class RoleController extends Controller
         $counts = User::where('tenant_id', $this->tenant()->id)->groupBy('role_id')->selectRaw('role_id, COUNT(*) as c')->pluck('c', 'role_id');
         $roles->each(fn ($r) => $r->users_count = (int) ($counts[$r->id] ?? 0));
 
-        return Inertia::render('Roles/Index', ['roles' => $roles, 'modules' => Role::MODULES]);
+        return Inertia::render('Roles/Index', ['roles' => $roles, 'modules' => Role::modulesFor($this->tenant()->business_type)]);
     }
 
     public function store(Request $request)

@@ -41,8 +41,15 @@ class ResolveTenant
         $tenancy = app(Tenancy::class);
         $tenancy->set($tenant);
 
+        // Store-local time (e.g. Asia/Karachi for Pakistani shops)
+        $tz = $tenant->setting('timezone');
+        if ($tz && in_array($tz, timezone_identifiers_list(), true)) {
+            config(['app.timezone' => $tz]);
+            date_default_timezone_set($tz);
+        }
+
         // Working branch: admins / all-branch roles may switch, others stay on their own branch.
-        $branches = Branch::where('is_active', true)->orderBy('id')->get();
+        $branches = Branch::where('is_active', true)->where('is_locked', false)->orderBy('id')->get();
         $branch = null;
         if ($user->canAccessAllBranches()) {
             $branch = $branches->firstWhere('id', (int) $request->session()->get('branch_id'));

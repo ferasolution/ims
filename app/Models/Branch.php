@@ -11,5 +11,5 @@ class Branch extends Model
 
     protected $guarded = [];
 
-    protected $casts = ['is_active' => 'boolean'];
+    protected $casts = ['is_active' => 'boolean', 'is_locked' => 'boolean'];
 }

@@ -15,13 +15,20 @@ class LoginController extends Controller
         'admin' => 'admin@demo.com',
         'manager' => 'manager@demo.com',
         'staff' => 'staff@demo.com',
+        'jw_owner' => 'owner@alnoor.demo',
+        'jw_manager' => 'manager@alnoor.demo',
+        'jw_cashier' => 'cashier@alnoor.demo',
+        'jw_inventory' => 'stock@alnoor.demo',
     ];
 
     public function show()
     {
-        $demo = User::whereIn('email', array_values(self::DEMO_ACCOUNTS))->exists();
+        $emails = User::whereIn('email', array_values(self::DEMO_ACCOUNTS))->pluck('email')->all();
 
-        return Inertia::render('Auth/Login', ['demoAvailable' => $demo]);
+        return Inertia::render('Auth/Login', [
+            'demoAvailable' => in_array('admin@demo.com', $emails, true),
+            'jewelleryDemo' => in_array('owner@alnoor.demo', $emails, true),
+        ]);
     }
 
     public function login(Request $request)
@@ -41,7 +48,7 @@ class LoginController extends Controller
 
     public function demo(Request $request)
     {
-        $role = $request->validate(['role' => ['required', 'in:admin,manager,staff']])['role'];
+        $role = $request->validate(['role' => ['required', 'in:'.implode(',', array_keys(self::DEMO_ACCOUNTS))]])['role'];
         $user = User::where('email', self::DEMO_ACCOUNTS[$role])->firstOrFail();
         Auth::login($user);
 

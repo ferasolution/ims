@@ -23,7 +23,7 @@ class UserController extends Controller
         return Inertia::render('Users/Index', [
             'users' => $users,
             'roles' => Role::orderBy('name')->get(['id', 'name', 'is_admin']),
-            'branches' => Branch::orderBy('name')->get(['id', 'name']),
+            'branches' => Branch::where('is_locked', false)->orderBy('name')->get(['id', 'name']),
             'limit' => $plan?->max_users,
             'filters' => $request->only('search'),
         ]);
@@ -88,7 +88,7 @@ class UserController extends Controller
             'email' => ['required', 'email', 'max:191', Rule::unique('users', 'email')->ignore($user?->id)],
             'phone' => ['nullable', 'string', 'max:40'],
             'role_id' => ['required', Rule::exists('roles', 'id')->where('tenant_id', $tid)],
-            'branch_id' => ['required', Rule::exists('branches', 'id')->where('tenant_id', $tid)],
+            'branch_id' => ['required', Rule::exists('branches', 'id')->where('tenant_id', $tid)->where('is_locked', false)],
             'password' => [$user ? 'nullable' : 'required', 'string', 'min:8'],
         ]);
     }

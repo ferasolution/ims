@@ -60,7 +60,8 @@ class HandleInertiaRequests extends Middleware
         }
 
         $branchId = $tenancy->branchId();
-        $lowStock = $branchId
+        $jewellery = $tenant->isJewellery();
+        $lowStock = $branchId && ! $jewellery
             ? Stock::where('branch_id', $branchId)
                 ->join('products', 'products.id', '=', 'stocks.product_id')
                 ->where('products.is_active', true)
@@ -78,8 +79,11 @@ class HandleInertiaRequests extends Middleware
             'trial_days_left' => $tenant->trialDaysLeft(),
             'settings' => $tenant->allSettings(),
             'branch' => $tenancy->branch()?->only(['id', 'name', 'code', 'address', 'phone']),
-            'branches' => Branch::where('is_active', true)->orderBy('id')->get(['id', 'name', 'code']),
+            'branches' => Branch::where('is_active', true)->where('is_locked', false)->orderBy('id')->get(['id', 'name', 'code']),
+            'locked_branches' => Branch::where('is_locked', true)->orderBy('id')->pluck('name'),
             'low_stock_count' => $lowStock,
+            'business_type' => $tenant->business_type,
+            'rates' => $jewellery ? \App\Support\Jewellery\RateSheet::fromRate(\App\Models\MetalRate::current(), $tenant->allSettings()) : null,
         ];
     }
 }

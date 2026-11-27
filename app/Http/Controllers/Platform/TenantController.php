@@ -32,6 +32,7 @@ class TenantController extends Controller
         return Inertia::render('Platform/TenantShow', [
             'tenant' => $tenant,
             'users' => User::with('role:id,name')->where('tenant_id', $tenant->id)->orderBy('name')->get(),
+            'branches' => Branch::withoutGlobalScopes()->where('tenant_id', $tenant->id)->orderBy('id')->get(['id', 'name', 'is_active', 'is_locked']),
             'plans' => Plan::orderBy('sort')->get(['id', 'name', 'price_monthly']),
             'usage' => [
                 'branches' => Branch::withoutGlobalScopes()->where('tenant_id', $tenant->id)->count(),
@@ -60,6 +61,13 @@ class TenantController extends Controller
         $tenant->delete();
 
         return redirect()->route('platform.tenants.index')->with('success', 'Store and all its data deleted.');
+    }
+
+    public function toggleBranchLock(Branch $branch)
+    {
+        $branch->update(['is_locked' => ! $branch->is_locked]);
+
+        return back()->with('success', $branch->is_locked ? "{$branch->name} locked." : "{$branch->name} unlocked.");
     }
 
     public function resetPassword(Request $request, User $user)

@@ -153,6 +153,7 @@ if ($state === 'form' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 
             if (! empty($_POST['demo'])) {
                 Illuminate\Support\Facades\Artisan::call('db:seed', ['--class' => 'Database\\Seeders\\DemoSeeder', '--force' => true]);
+                Illuminate\Support\Facades\Artisan::call('db:seed', ['--class' => 'Database\\Seeders\\JewelleryDemoSeeder', '--force' => true]);
             }
 
             file_put_contents($lock, date('c'));

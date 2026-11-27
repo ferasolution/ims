@@ -1,0 +1,22 @@
+name: Tests
+
+on:
+  push:
+    branches-ignore: [main]
+  workflow_call:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, pdo_sqlite, intl, gd, zip
+          tools: composer:v2
+          coverage: none
+      - name: Install PHP dependencies (with dev tools)
+        run: composer install --prefer-dist --no-interaction --no-progress
+      - name: Run tests
+        run: vendor/bin/phpunit --testdox --display-warnings

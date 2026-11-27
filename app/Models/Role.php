@@ -36,7 +36,24 @@ class Role extends Model
         'roles' => ['label' => 'Roles & Permissions', 'actions' => ['view', 'create', 'edit', 'delete']],
         'branches' => ['label' => 'Branches', 'actions' => ['view', 'create', 'edit', 'delete']],
         'settings' => ['label' => 'Settings', 'actions' => ['view', 'edit']],
+        // Jewellery mode
+        'rates' => ['label' => 'Gold & Silver Rates', 'actions' => ['view', 'edit']],
+        'oldgold' => ['label' => 'Old Gold & Exchange', 'actions' => ['view', 'create']],
+        'pricing' => ['label' => 'Price Override & Discounts', 'actions' => ['edit']],
+        'costs' => ['label' => 'See Purchase Costs', 'actions' => ['view']],
     ];
+
+    public const JEWELLERY_ONLY = ['rates', 'oldgold', 'pricing', 'costs'];
+
+    /** Retail modules not used by jewellery stores (phase 1). */
+    public const RETAIL_ONLY = ['stock', 'purchases', 'returns', 'transfers', 'adjustments', 'reports'];
+
+    public static function modulesFor(?string $businessType): array
+    {
+        $hide = $businessType === 'jewellery' ? self::RETAIL_ONLY : self::JEWELLERY_ONLY;
+
+        return array_diff_key(self::MODULES, array_flip($hide));
+    }
 
     public static function allPermissions(): array
     {

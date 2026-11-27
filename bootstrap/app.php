@@ -22,6 +22,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'tenant' => ResolveTenant::class,
             'platform' => PlatformAdmin::class,
+            'biz' => \App\Http\Middleware\BusinessType::class,
         ]);
 
         // Tenant must be resolved before route model binding so the tenant scope protects every lookup.

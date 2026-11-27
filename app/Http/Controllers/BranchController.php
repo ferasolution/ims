@@ -28,7 +28,7 @@ class BranchController extends Controller
     public function store(Request $request)
     {
         $plan = $this->tenant()->plan;
-        if ($plan && Branch::count() >= $plan->max_branches) {
+        if ($plan && Branch::where('is_locked', false)->count() >= $plan->max_branches) {
             return back()->with('error', "Your {$plan->name} plan allows {$plan->max_branches} branch(es). Upgrade to add more.");
         }
         Branch::create($this->validated($request) + ['is_active' => true]);
@@ -38,6 +38,9 @@ class BranchController extends Controller
 
     public function update(Request $request, Branch $branch)
     {
+        if ($branch->is_locked) {
+            return back()->with('error', 'This branch is locked on your plan. Contact Fera Solution to activate it.');
+        }
         $data = $this->validated($request);
         $data['is_active'] = $request->boolean('is_active', true);
         if (! $data['is_active'] && Branch::where('is_active', true)->count() <= 1) {
@@ -67,7 +70,7 @@ class BranchController extends Controller
     public function switch(Request $request)
     {
         abort_unless($request->user()->canAccessAllBranches(), 403);
-        $branch = Branch::where('is_active', true)->findOrFail($request->integer('branch_id'));
+        $branch = Branch::where('is_active', true)->where('is_locked', false)->findOrFail($request->integer('branch_id'));
         $request->session()->put('branch_id', $branch->id);
 
         return back()->with('success', "Now working in {$branch->name}.");

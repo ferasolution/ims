@@ -28,6 +28,7 @@ Route::middleware(['auth', 'platform'])->prefix('platform')->name('platform.')->
     Route::get('/tenants/{tenant}', [Platform\TenantController::class, 'show'])->name('tenants.show');
     Route::put('/tenants/{tenant}', [Platform\TenantController::class, 'update'])->name('tenants.update');
     Route::delete('/tenants/{tenant}', [Platform\TenantController::class, 'destroy'])->name('tenants.destroy');
+    Route::post('/branches/{branch}/lock', [Platform\TenantController::class, 'toggleBranchLock'])->name('branches.lock');
     Route::post('/users/{user}/password', [Platform\TenantController::class, 'resetPassword'])->name('users.password');
     Route::get('/plans', [Platform\PlanController::class, 'index'])->name('plans.index');
     Route::post('/plans', [Platform\PlanController::class, 'store'])->name('plans.store');
@@ -47,6 +48,44 @@ Route::middleware(['auth', 'tenant'])
         Route::post('/branch/switch', [Controllers\BranchController::class, 'switch'])->name('branch.switch');
         Route::get('/profile', [Controllers\ProfileController::class, 'edit'])->name('profile');
         Route::put('/profile', [Controllers\ProfileController::class, 'update'])->name('profile.update');
+
+        // Jewellery mode
+        Route::middleware('biz:jewellery')->prefix('jewellery')->name('jw.')->group(function () {
+            Route::middleware('can:pos.view')->group(function () {
+                Route::get('/pos', [Controllers\Jewellery\PosController::class, 'index'])->name('pos');
+                Route::get('/pos/lookup', [Controllers\Jewellery\PosController::class, 'lookup'])->name('pos.lookup');
+                Route::get('/pos/customer/{id}', [Controllers\Jewellery\PosController::class, 'customer'])->name('pos.customer');
+                Route::post('/pos/quote', [Controllers\Jewellery\PosController::class, 'quote'])->name('pos.quote');
+                Route::post('/pos', [Controllers\Jewellery\PosController::class, 'store'])->name('pos.store')->middleware('can:sales.create');
+            });
+
+            Route::get('/rates', [Controllers\Jewellery\RateController::class, 'index'])->name('rates.index')->middleware('can:rates.view');
+            Route::post('/rates', [Controllers\Jewellery\RateController::class, 'store'])->name('rates.store')->middleware('can:rates.edit');
+
+            Route::post('/items/calc', [Controllers\Jewellery\ItemController::class, 'calc'])->name('items.calc');
+            Route::get('/items/labels', [Controllers\Jewellery\ItemController::class, 'labels'])->name('items.labels')->middleware('can:products.view');
+            Route::get('/items', [Controllers\Jewellery\ItemController::class, 'index'])->name('items.index')->middleware('can:products.view');
+            Route::get('/items/create', [Controllers\Jewellery\ItemController::class, 'create'])->name('items.create')->middleware('can:products.create');
+            Route::post('/items', [Controllers\Jewellery\ItemController::class, 'store'])->name('items.store')->middleware('can:products.create');
+            Route::get('/items/{item}', [Controllers\Jewellery\ItemController::class, 'show'])->name('items.show')->middleware('can:products.view');
+            Route::get('/items/{item}/edit', [Controllers\Jewellery\ItemController::class, 'edit'])->name('items.edit')->middleware('can:products.edit');
+            Route::post('/items/{item}', [Controllers\Jewellery\ItemController::class, 'update'])->name('items.update')->middleware('can:products.edit');
+            Route::post('/items/{item}/status', [Controllers\Jewellery\ItemController::class, 'status'])->name('items.status')->middleware('can:products.edit');
+
+            Route::get('/invoices', [Controllers\Jewellery\InvoiceController::class, 'index'])->name('invoices.index')->middleware('can:sales.view');
+            Route::get('/invoices/{invoice}', [Controllers\Jewellery\InvoiceController::class, 'show'])->name('invoices.show')->middleware('can:sales.view');
+            Route::get('/invoices/{invoice}/receipt', [Controllers\Jewellery\InvoiceController::class, 'receipt'])->name('invoices.receipt')->middleware('can:sales.view');
+            Route::post('/invoices/{invoice}/payments', [Controllers\Jewellery\InvoiceController::class, 'addPayment'])->name('invoices.payments')->middleware('can:sales.edit');
+
+            Route::get('/old-gold', [Controllers\Jewellery\OldGoldController::class, 'index'])->name('oldgold.index')->middleware('can:oldgold.view');
+            Route::get('/old-gold/create', [Controllers\Jewellery\OldGoldController::class, 'create'])->name('oldgold.create')->middleware('can:oldgold.create');
+            Route::post('/old-gold/quote', [Controllers\Jewellery\OldGoldController::class, 'quote'])->name('oldgold.quote')->middleware('can:oldgold.create');
+            Route::post('/old-gold', [Controllers\Jewellery\OldGoldController::class, 'store'])->name('oldgold.store')->middleware('can:oldgold.create');
+            Route::get('/old-gold/{oldGold}', [Controllers\Jewellery\OldGoldController::class, 'show'])->name('oldgold.show')->middleware('can:oldgold.view');
+
+            Route::get('/customers/{id}/ledger', [Controllers\Jewellery\LedgerController::class, 'show'])->name('ledger.show')->middleware('can:customers.view');
+            Route::post('/customers/{id}/receipt', [Controllers\Jewellery\LedgerController::class, 'receipt'])->name('ledger.receipt')->middleware('can:sales.edit');
+        });
 
         // POS
         Route::middleware('can:pos.view')->group(function () {

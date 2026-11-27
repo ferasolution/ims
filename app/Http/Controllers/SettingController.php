@@ -18,13 +18,15 @@ class SettingController extends Controller
             'settings' => $tenant->allSettings(),
             'plan' => $tenant->plan,
             'trialEndsAt' => $tenant->trial_ends_at?->toDateString(),
+            'jewellery' => $tenant->isJewellery(),
+            'branches' => \App\Models\Branch::orderBy('id')->get(['id', 'name', 'is_locked']),
         ]);
     }
 
     public function update(Request $request)
     {
         $tenant = $this->tenant();
-        $data = $request->validate([
+        $data = $request->validate(array_merge([
             'name' => ['required', 'string', 'max:120'],
             'email' => ['nullable', 'email', 'max:191'],
             'phone' => ['nullable', 'string', 'max:40'],
@@ -36,7 +38,27 @@ class SettingController extends Controller
             'settings.purchase_prefix' => ['required', 'alpha_dash', 'max:10'],
             'settings.receipt_footer' => ['nullable', 'string', 'max:191'],
             'settings.low_stock_alerts' => ['boolean'],
-        ]);
+        ], $tenant->isJewellery() ? [
+            'settings.currency_decimals' => ['required', 'integer', 'min:0', 'max:2'],
+            'settings.timezone' => ['required', 'timezone'],
+            'settings.item_prefix' => ['required', 'alpha_dash', 'max:10'],
+            'settings.tola_g' => ['required', 'numeric', 'gt:0'],
+            'settings.masha_g' => ['required', 'numeric', 'gt:0'],
+            'settings.ratti_g' => ['required', 'numeric', 'gt:0'],
+            'settings.point_g' => ['required', 'numeric', 'gt:0'],
+            'settings.weight_decimals' => ['required', 'integer', 'min:0', 'max:6'],
+            'settings.default_weight_unit' => ['required', 'in:g,tola,masha,ratti'],
+            'settings.pricing_method' => ['required', 'in:fine,karat,metals'],
+            'settings.default_making_type' => ['required', 'in:fixed,percent,per_gram,per_piece'],
+            'settings.default_making_value' => ['required', 'numeric', 'min:0'],
+            'settings.default_wastage_type' => ['required', 'in:percent,weight'],
+            'settings.default_wastage_value' => ['required', 'numeric', 'min:0'],
+            'settings.old_gold_deduction_percent' => ['required', 'numeric', 'min:0', 'max:100'],
+            'settings.invoice_terms' => ['nullable', 'string', 'max:1000'],
+        ] : []));
+        if ($tenant->isJewellery()) {
+            \App\Models\AuditLog::record('settings.updated', $tenant, 'Store settings changed', ['settings' => $data['settings'] ?? []]);
+        }
 
         if ($request->hasFile('logo')) {
             if ($tenant->logo) {

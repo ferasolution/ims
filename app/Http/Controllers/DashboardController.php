@@ -17,6 +17,10 @@ class DashboardController extends Controller
 {
     public function index(Request $request)
     {
+        if ($this->tenant()->isJewellery()) {
+            return app(\App\Http\Controllers\Jewellery\DashboardController::class)->index();
+        }
+
         $branchId = $this->branchId();
         $today = now()->startOfDay();
         $monthStart = now()->startOfMonth();
