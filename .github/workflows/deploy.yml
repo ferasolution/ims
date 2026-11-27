@@ -1,0 +1,74 @@
+name: Deploy to ims.ferasolution.com
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, pdo_mysql, intl, gd, zip
+          tools: composer:v2
+
+      - name: Install PHP dependencies
+        run: composer install --no-dev --prefer-dist --no-interaction --no-progress --optimize-autoloader
+
+      - name: Check PHP syntax
+        run: find app bootstrap config database routes public -name "*.php" -print0 | xargs -0 -n1 php -l > /dev/null
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Build front-end
+        run: |
+          npm install --no-audit --no-fund
+          npm run build
+
+      - name: Upload to server over FTP
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          port: ${{ secrets.FTP_PORT || 21 }}
+          protocol: ${{ secrets.FTP_PROTOCOL || 'ftps' }}
+          server-dir: ${{ secrets.FTP_SERVER_DIR || './' }}
+          exclude: |
+            **/.git/**
+            **/.github/**
+            **/node_modules/**
+            tests/**
+            resources/js/**
+            resources/css/**
+            .env
+            storage/installed
+            storage/logs/*.log
+            storage/framework/sessions/**
+            storage/framework/views/*.php
+            storage/framework/cache/data/**
+            public/uploads/**
+
+      - name: Run new migrations and clear caches on server
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
+        run: |
+          if [ -n "$APP_URL" ] && [ -n "$DEPLOY_KEY" ]; then
+            curl -fsS -X POST "$APP_URL/deploy/refresh" -H "X-Deploy-Key: $DEPLOY_KEY" || echo "Refresh call failed (app may not be installed yet)"
+          else
+            echo "APP_URL or DEPLOY_KEY secret not set, skipping"
+          fi

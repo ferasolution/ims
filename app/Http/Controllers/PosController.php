@@ -1,0 +1,80 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Category;
+use App\Models\Customer;
+use App\Models\Product;
+use App\Models\Sale;
+use App\Services\SaleService;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
+
+class PosController extends Controller
+{
+    public function index()
+    {
+        return Inertia::render('Pos/Index', [
+            'categories' => Category::orderBy('name')->get(['id', 'name']),
+            'customers' => Customer::orderBy('name')->limit(500)->get(['id', 'name', 'phone']),
+            'products' => $this->productQuery()->limit(60)->get(),
+        ]);
+    }
+
+    public function lookup(Request $request)
+    {
+        $q = trim((string) $request->query('q'));
+        $query = $this->productQuery();
+
+        if ($request->boolean('exact') && $q !== '') {
+            $product = (clone $query)->where(fn ($w) => $w->where('barcode', $q)->orWhere('sku', $q))->first();
+
+            return response()->json(['product' => $product]);
+        }
+
+        if ($q !== '') {
+            $query->search($q);
+        }
+        if ($cat = $request->query('category')) {
+            $query->where('products.category_id', $cat);
+        }
+
+        return response()->json(['products' => $query->limit(60)->get()]);
+    }
+
+    public function store(Request $request, SaleService $sales)
+    {
+        $data = $request->validate([
+            'customer_id' => ['nullable', 'integer'],
+            'items' => ['required', 'array', 'min:1'],
+            'items.*.product_id' => ['required', 'integer'],
+            'items.*.quantity' => ['required', 'numeric', 'min:0.01'],
+            'items.*.unit_price' => ['required', 'numeric', 'min:0'],
+            'discount' => ['nullable', 'numeric', 'min:0'],
+            'payment_method' => ['required', 'in:cash,card,bank,mobile'],
+            'paid_amount' => ['required', 'numeric', 'min:0'],
+            'notes' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        if (! empty($data['customer_id'])) {
+            abort_unless(Customer::whereKey($data['customer_id'])->exists(), 422);
+        }
+
+        $sale = $sales->create($data + ['branch_id' => $this->branchId(), 'channel' => 'pos']);
+        $sale->load(['items.product:id,name,sku', 'customer:id,name,phone', 'user:id,name', 'branch:id,name,address,phone']);
+
+        return response()->json(['sale' => $sale]);
+    }
+
+    protected function productQuery()
+    {
+        $branchId = $this->branchId();
+
+        return Product::query()
+            ->where('products.is_active', true)
+            ->leftJoin('stocks', fn ($j) => $j->on('stocks.product_id', '=', 'products.id')->where('stocks.branch_id', '=', $branchId))
+            ->select('products.id', 'products.name', 'products.sku', 'products.barcode', 'products.price', 'products.tax_rate', 'products.image', 'products.category_id')
+            ->selectRaw('COALESCE(stocks.quantity, 0) as stock')
+            ->orderBy('products.name');
+    }
+}

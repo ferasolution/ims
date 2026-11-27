@@ -1,0 +1,85 @@
+<?php
+
+namespace App\Http\Middleware;
+
+use App\Models\Branch;
+use App\Models\Product;
+use App\Models\Stock;
+use App\Support\Tenancy;
+use Illuminate\Http\Request;
+use Inertia\Middleware;
+
+class HandleInertiaRequests extends Middleware
+{
+    protected $rootView = 'app';
+
+    public function version(Request $request): ?string
+    {
+        return parent::version($request);
+    }
+
+    public function share(Request $request): array
+    {
+        return array_merge(parent::share($request), [
+            'appName' => config('app.name'),
+            'auth' => fn () => $this->authData($request),
+            'tenant' => fn () => $this->tenantData(),
+            'flash' => fn () => [
+                'success' => $request->session()->get('success'),
+                'error' => $request->session()->get('error'),
+            ],
+        ]);
+    }
+
+    protected function authData(Request $request): ?array
+    {
+        $user = $request->user();
+        if (! $user) {
+            return null;
+        }
+
+        return [
+            'user' => [
+                'id' => $user->id,
+                'name' => $user->name,
+                'email' => $user->email,
+                'role' => $user->role?->name ?? ($user->is_platform_admin ? 'Platform Owner' : null),
+                'is_platform_admin' => (bool) $user->is_platform_admin,
+                'all_branches' => $user->canAccessAllBranches(),
+            ],
+            'permissions' => $user->permissionList(),
+        ];
+    }
+
+    protected function tenantData(): ?array
+    {
+        $tenancy = app(Tenancy::class);
+        $tenant = $tenancy->tenant();
+        if (! $tenant) {
+            return null;
+        }
+
+        $branchId = $tenancy->branchId();
+        $lowStock = $branchId
+            ? Stock::where('branch_id', $branchId)
+                ->join('products', 'products.id', '=', 'stocks.product_id')
+                ->where('products.is_active', true)
+                ->whereColumn('stocks.quantity', '<=', 'products.alert_quantity')
+                ->count()
+            : 0;
+
+        return [
+            'id' => $tenant->id,
+            'name' => $tenant->name,
+            'slug' => $tenant->slug,
+            'logo' => $tenant->logo ? '/uploads/'.$tenant->logo : null,
+            'status' => $tenant->status,
+            'plan' => $tenant->plan?->name,
+            'trial_days_left' => $tenant->trialDaysLeft(),
+            'settings' => $tenant->allSettings(),
+            'branch' => $tenancy->branch()?->only(['id', 'name', 'code', 'address', 'phone']),
+            'branches' => Branch::where('is_active', true)->orderBy('id')->get(['id', 'name', 'code']),
+            'low_stock_count' => $lowStock,
+        ];
+    }
+}
