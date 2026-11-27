@@ -19,6 +19,11 @@ class JwItem extends Model
         'photos' => 'array',
         'entered_weights' => 'array',
         'warnings' => 'array',
+        'gross_weight' => 'decimal:6', 'stone_weight' => 'decimal:6', 'nonmetal_weight' => 'decimal:6', 'net_metal_weight' => 'decimal:6',
+        'gold_alloy_weight' => 'decimal:6', 'silver_weight' => 'decimal:6', 'copper_weight' => 'decimal:6', 'other_metal_weight' => 'decimal:6',
+        'solder_weight' => 'decimal:6', 'fine_gold_weight' => 'decimal:6',
+        'gold_purity' => 'decimal:4', 'verified_purity' => 'decimal:4', 'solder_purity' => 'decimal:4', 'calculated_purity' => 'decimal:4',
+        'making_value' => 'decimal:2', 'wastage_value' => 'decimal:4', 'stone_charges' => 'decimal:2', 'other_charges' => 'decimal:2', 'purchase_cost' => 'decimal:2',
     ];
 
     protected $appends = ['photo_urls'];
