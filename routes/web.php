@@ -37,12 +37,9 @@ Route::middleware(['auth', 'platform'])->prefix('platform')->name('platform.')->
     Route::put('/profile', [Controllers\ProfileController::class, 'update'])->name('profile.update');
 });
 
-// Store (tenant) app: /{tenant}/...
+// Store (tenant) app. The store is taken from the signed-in user's account, so URLs stay clean (/dashboard, /pos ...).
 Route::middleware(['auth', 'tenant'])
-    ->prefix('{tenant}')
-    ->where(['tenant' => '[a-z0-9][a-z0-9-]{1,40}'])
     ->group(function () {
-        Route::get('/', fn () => redirect()->route('dashboard'));
         Route::get('/dashboard', [Controllers\DashboardController::class, 'index'])->name('dashboard')->middleware('can:dashboard.view');
         Route::post('/branch/switch', [Controllers\BranchController::class, 'switch'])->name('branch.switch');
         Route::get('/profile', [Controllers\ProfileController::class, 'edit'])->name('profile');

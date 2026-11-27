@@ -8,25 +8,23 @@ use App\Support\Tenancy;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\URL;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Resolves /{tenant}/... from the URL, checks the signed-in user belongs to it,
- * picks the working branch and removes {tenant} from controller arguments.
+ * Sets the store (tenant) from the signed-in user's account and picks the working branch.
  */
 class ResolveTenant
 {
     public function handle(Request $request, Closure $next): Response
     {
-        $route = $request->route();
-        $param = $route->parameter('tenant');
-        $tenant = $param instanceof Tenant ? $param : Tenant::where('slug', $param)->first();
-
-        abort_unless($tenant, 404);
-
         $user = $request->user();
-        abort_unless($user && (int) $user->tenant_id === (int) $tenant->id, 403, 'You do not have access to this store.');
+
+        if ($user && ! $user->tenant_id && $user->is_platform_admin) {
+            return redirect('/platform');
+        }
+
+        $tenant = $user?->tenant_id ? Tenant::find($user->tenant_id) : null;
+        abort_unless($tenant, 403, 'Your account is not linked to a store.');
 
         if (! $user->is_active) {
             Auth::logout();
@@ -51,9 +49,6 @@ class ResolveTenant
         }
         $branch ??= $branches->first();
         $tenancy->setBranch($branch);
-
-        URL::defaults(['tenant' => $tenant->slug]);
-        $route->forgetParameter('tenant');
 
         return $next($request);
     }

@@ -3,11 +3,9 @@ import GuestLayout from '@/Layouts/GuestLayout';
 import { Button, Input, Select } from '@/Components/ui';
 import { money } from '@/lib/format';
 
-const slugify = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
-
 export default function Register({ plans, selectedPlan }) {
     const { data, setData, post, processing, errors } = useForm({
-        business_name: '', slug: '', phone: '', name: '', email: '', password: '', password_confirmation: '',
+        business_name: '', phone: '', name: '', email: '', password: '', password_confirmation: '',
         plan_id: selectedPlan || plans.find((p) => p.slug === 'business')?.id || plans[0]?.id || '',
     });
 
@@ -19,8 +17,8 @@ export default function Register({ plans, selectedPlan }) {
                     <h2 className="text-3xl font-bold">14 days free. Everything included.</h2>
                     <p className="mt-4 max-w-md text-slate-300">Your store gets its own secure workspace with a main branch, Admin, Manager and Staff roles ready to go.</p>
                     <div className="mt-8 rounded-2xl bg-white/5 p-5 ring-1 ring-white/10">
-                        <p className="text-sm text-slate-300">Your store address will be</p>
-                        <p className="mt-1 font-mono text-lg text-emerald-300 break-all">{window.location.host}/{data.slug || 'your-store'}</p>
+                        <p className="text-sm text-slate-300">Your team signs in at</p>
+                        <p className="mt-1 font-mono text-lg text-emerald-300 break-all">{window.location.host}</p>
                     </div>
                 </>
             }
@@ -37,14 +35,10 @@ export default function Register({ plans, selectedPlan }) {
                 <Input
                     label="Business name"
                     value={data.business_name}
-                    onChange={(e) => {
-                        const v = e.target.value;
-                        setData((d) => ({ ...d, business_name: v, slug: d.slugTouched ? d.slug : slugify(v) }));
-                    }}
+                    onChange={(e) => setData('business_name', e.target.value)}
                     error={errors.business_name}
                     placeholder="e.g. Sunrise Market"
                 />
-                <Input label="Store URL" value={data.slug} onChange={(e) => setData((d) => ({ ...d, slug: slugify(e.target.value), slugTouched: true }))} error={errors.slug} hint="Letters, numbers and dashes" />
                 <div className="grid grid-cols-2 gap-3">
                     <Input label="Your name" value={data.name} onChange={(e) => setData('name', e.target.value)} error={errors.name} />
                     <Input label="Phone" value={data.phone} onChange={(e) => setData('phone', e.target.value)} error={errors.phone} />

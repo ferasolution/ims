@@ -68,8 +68,6 @@ class User extends Authenticatable
             return '/platform';
         }
 
-        $slug = $this->tenant?->slug;
-
-        return $slug ? "/{$slug}/dashboard" : '/';
+        return $this->tenant_id ? '/dashboard' : '/';
     }
 }
