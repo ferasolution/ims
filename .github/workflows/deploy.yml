@@ -68,7 +68,12 @@ jobs:
           DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
         run: |
           if [ -n "$APP_URL" ] && [ -n "$DEPLOY_KEY" ]; then
-            curl -fsS -X POST "$APP_URL/deploy/refresh" -H "X-Deploy-Key: $DEPLOY_KEY" || echo "Refresh call failed (app may not be installed yet)"
+            curl -fsS -X POST "$APP_URL/deploy/refresh" \
+              -H "X-Deploy-Key: $DEPLOY_KEY" \
+              -H "Accept: application/json" \
+              -H "Content-Type: application/json" \
+              -A "Mozilla/5.0 (X11; Linux x86_64) FeraDeploy/1.0" \
+              -d '{}' || echo "Refresh call failed (app may not be installed yet)"
           else
             echo "APP_URL or DEPLOY_KEY secret not set, skipping"
           fi
