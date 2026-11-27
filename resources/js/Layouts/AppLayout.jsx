@@ -2,7 +2,7 @@ import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     LayoutDashboard, ScanBarcode, Receipt, FilePlus2, Undo2, ShoppingCart, Truck, Package, Tags, Boxes, History,
     ArrowLeftRight, SlidersHorizontal, Printer, Users, UserCog, ShieldCheck, Store, Settings, BarChart3, Menu, X,
-    Bell, LogOut, ChevronDown, UserCircle2, Building2,
+    Bell, LogOut, ChevronDown, UserCircle2, Building2, Gem, TrendingUp, Recycle, Lock,
 } from 'lucide-react';
 import { useState } from 'react';
 import Flash from '@/Components/Flash';
@@ -42,6 +42,32 @@ const NAV = [
     ] },
 ];
 
+const JW_NAV = [
+    { items: [
+        { label: 'Dashboard', icon: LayoutDashboard, route: 'dashboard', perm: 'dashboard.view' },
+        { label: 'New Sale (POS)', icon: ScanBarcode, route: 'jw.pos', perm: 'pos.view', badge: 'Sell' },
+        { label: 'Gold & Silver Rates', icon: TrendingUp, route: 'jw.rates.index', perm: 'rates.view' },
+    ] },
+    { title: 'Sales', items: [
+        { label: 'Invoices', icon: Receipt, route: 'jw.invoices.index', perm: 'sales.view', match: ['jw.invoices.*'] },
+        { label: 'Old Gold & Exchange', icon: Recycle, route: 'jw.oldgold.index', perm: 'oldgold.view', match: ['jw.oldgold.*'] },
+        { label: 'Customers & Ledger', icon: Users, route: 'customers.index', perm: 'customers.view', match: ['customers.*', 'jw.ledger.*'] },
+    ] },
+    { title: 'Inventory', items: [
+        { label: 'Jewellery Stock', icon: Gem, route: 'jw.items.index', perm: 'products.view', match: ['jw.items.index', 'jw.items.show', 'jw.items.edit'] },
+        { label: 'Add Item', icon: FilePlus2, route: 'jw.items.create', perm: 'products.create' },
+        { label: 'Categories', icon: Tags, route: 'catalog.index', params: { type: 'categories' }, perm: 'products.view', match: ['catalog.*'] },
+        { label: 'Tags & Labels', icon: Printer, route: 'jw.items.labels', perm: 'products.view' },
+        { label: 'Suppliers / Karigar', icon: Truck, route: 'suppliers.index', perm: 'suppliers.view' },
+    ] },
+    { title: 'Administration', items: [
+        { label: 'Users', icon: UserCog, route: 'users.index', perm: 'users.view' },
+        { label: 'Roles & Permissions', icon: ShieldCheck, route: 'roles.index', perm: 'roles.view' },
+        { label: 'Branches', icon: Store, route: 'branches.index', perm: 'branches.view' },
+        { label: 'Settings', icon: Settings, route: 'settings.index', perm: 'settings.view' },
+    ] },
+];
+
 function isActive(item) {
     const names = item.match ?? [item.route];
     return names.some((n) => route().current(n));
@@ -52,6 +78,8 @@ export default function AppLayout({ title, children, wide = false }) {
     const [open, setOpen] = useState(false);
     const [menu, setMenu] = useState(false);
     const can = (p) => auth?.permissions?.includes(p);
+    const jewellery = tenant?.business_type === 'jewellery';
+    const nav = jewellery ? JW_NAV : NAV;
 
     const sidebar = (
         <nav className="flex h-full flex-col">
@@ -76,7 +104,7 @@ export default function AppLayout({ title, children, wide = false }) {
                 </div>
             </div>
             <div className="flex-1 space-y-5 overflow-y-auto px-3 pb-6">
-                {NAV.map((group, gi) => {
+                {nav.map((group, gi) => {
                     const items = group.items.filter((i) => can(i.perm));
                     if (!items.length) return null;
                     return (
@@ -108,6 +136,17 @@ export default function AppLayout({ title, children, wide = false }) {
                     );
                 })}
             </div>
+            {tenant?.locked_branches?.length > 0 && (
+                <div className="mx-3 mb-3 rounded-xl bg-white/5 px-3 py-2.5">
+                    <div className="mb-1 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">Other branches</div>
+                    {tenant.locked_branches.map((b) => (
+                        <div key={b} className="flex items-center justify-between py-0.5 text-xs text-slate-400">
+                            <span>{b}</span>
+                            <Lock className="h-3 w-3" />
+                        </div>
+                    ))}
+                </div>
+            )}
             <div className="border-t border-white/10 px-5 py-3 text-[11px] text-slate-500">
                 Powered by <span className="font-semibold text-slate-400">Fera Solution</span>
             </div>
@@ -164,11 +203,11 @@ export default function AppLayout({ title, children, wide = false }) {
                             </span>
                         )}
                         {can('pos.view') && (
-                            <Link href={route('pos')} className="hidden items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-emerald-700 sm:inline-flex">
+                            <Link href={route(jewellery ? 'jw.pos' : 'pos')} className="hidden items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-emerald-700 sm:inline-flex">
                                 <ScanBarcode className="h-4 w-4" /> Open POS
                             </Link>
                         )}
-                        {can('stock.view') && (
+                        {can('stock.view') && !jewellery && (
                             <Link
                                 href={route('stock.index', { stock: 'low' })}
                                 className="relative rounded-lg p-2 text-slate-500 hover:bg-slate-100"
