@@ -38,7 +38,18 @@ $checks = [
     'Mbstring extension' => extension_loaded('mbstring'),
     'OpenSSL extension' => extension_loaded('openssl'),
     'Fileinfo extension' => extension_loaded('fileinfo'),
-    'Composer packages (vendor folder)' => file_exists($base.'/vendor/autoload.php'),
+    'Composer packages fully uploaded (vendor folder)' => (function () use ($base) {
+        if (! file_exists($base.'/vendor/autoload.php') || ! file_exists($base.'/vendor/composer/autoload_files.php')) {
+            return false;
+        }
+        foreach ((array) (include $base.'/vendor/composer/autoload_files.php') as $file) {
+            if (! file_exists($file)) {
+                return false;
+            }
+        }
+
+        return file_exists($base.'/vendor/laravel/framework/src/Illuminate/Foundation/Application.php');
+    })(),
     'Front-end build (public/build)' => file_exists(__DIR__.'/build/manifest.json'),
     'storage/ is writable' => is_writable($base.'/storage'),
     'bootstrap/cache/ is writable' => is_writable($base.'/bootstrap/cache'),
@@ -199,6 +210,7 @@ a.btn{display:inline-block;text-decoration:none}
     <?php foreach ($errors as $e): ?><div class="err"><?= h($e) ?></div><?php endforeach; ?>
 
     <h2>Server requirements</h2>
+    <?php if (! $allOk): ?><div class="err" style="background:#fffbeb;border-color:#fde68a;color:#92400e">Some files are still missing. If a deploy is running, wait until it finishes on GitHub Actions, then refresh this page.</div><?php endif; ?>
     <ul class="checks">
       <?php foreach ($checks as $name => $ok): ?>
         <li><span><?= h($name) ?></span><strong class="<?= $ok ? 'ok' : 'bad' ?>"><?= $ok ? 'OK' : 'Missing' ?></strong></li>
