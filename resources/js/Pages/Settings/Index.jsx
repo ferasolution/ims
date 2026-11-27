@@ -63,7 +63,7 @@ export default function Settings({ business, logo, settings, plan, trialEndsAt }
                                     <Badge>{plan.max_branches} branches</Badge><Badge>{plan.max_users} users</Badge><Badge>{plan.max_products.toLocaleString()} products</Badge>
                                 </div>
                             )}
-                            <p className="pt-2 text-xs text-slate-500">Store ID: <span className="font-mono">{business.slug}</span></p>
+                            <p className="pt-2 text-xs text-slate-500">Your store URL: <span className="font-mono">{window.location.host}/{business.slug}</span></p>
                             <p className="text-xs text-slate-500">To change plan, contact Fera Solution support.</p>
                         </div>
                     </Card>

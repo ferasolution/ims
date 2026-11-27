@@ -13,7 +13,7 @@ Live: https://ims.ferasolution.com
 - **Sales & invoices**: B2B invoices with due dates, partial payments, returns that restock automatically
 - **Reports**: sales, profit & loss, best sellers, stock valuation, low stock, purchases, staff performance (CSV export)
 - **Users, roles & permissions**: Admin / Manager / Staff plus custom roles with module-level permissions and branch scoping
-- **SaaS**: every business has its own isolated store (users land on `/dashboard`), plans with limits (branches, users, products), 14-day trial, platform owner panel at `/platform`
+- **SaaS**: each business gets `/{store-url}`, plans with limits (branches, users, products), 14-day trial, platform owner panel at `/platform`
 
 ## Deployment (GitHub Actions to Bluehost over FTP)
 

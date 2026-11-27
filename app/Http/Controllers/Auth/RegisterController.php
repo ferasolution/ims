@@ -8,6 +8,7 @@ use App\Services\TenantProvisioner;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
 class RegisterController extends Controller
@@ -24,23 +25,17 @@ class RegisterController extends Controller
 
     public function store(Request $request, TenantProvisioner $provisioner)
     {
+        $request->merge(['slug' => Str::slug((string) $request->input('slug'))]);
+
         $data = $request->validate([
             'business_name' => ['required', 'string', 'max:120'],
+            'slug' => ['required', 'string', 'min:3', 'max:40', 'regex:/^[a-z0-9][a-z0-9-]+$/', 'unique:tenants,slug', Rule::notIn(self::RESERVED)],
             'phone' => ['nullable', 'string', 'max:40'],
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email', 'max:191', 'unique:users,email'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
             'plan_id' => ['nullable', 'exists:plans,id'],
-        ]);
-
-        // Internal store ID, unique across the platform (not shown in URLs).
-        $base = Str::slug($data['business_name']) ?: 'store';
-        $base = in_array($base, self::RESERVED, true) ? $base.'-store' : substr($base, 0, 34);
-        $slug = $base;
-        for ($i = 2; \App\Models\Tenant::where('slug', $slug)->exists(); $i++) {
-            $slug = $base.'-'.$i;
-        }
-        $data['slug'] = $slug;
+        ], [], ['slug' => 'store URL']);
 
         $plan = isset($data['plan_id']) ? Plan::find($data['plan_id']) : Plan::where('is_active', true)->orderBy('sort')->first();
 
@@ -53,6 +48,6 @@ class RegisterController extends Controller
         Auth::login($result['admin']);
         $request->session()->regenerate();
 
-        return redirect('/dashboard')->with('success', 'Welcome to Fera StockPro! Your 14-day free trial has started.');
+        return redirect('/'.$result['tenant']->slug.'/dashboard')->with('success', 'Welcome to Fera StockPro! Your 14-day free trial has started.');
     }
 }
