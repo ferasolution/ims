@@ -1,8 +1,9 @@
 import { useForm } from '@inertiajs/react';
 import { Button, Input, Modal, Select } from '@/Components/ui';
-import { money, today } from '@/lib/format';
+import { today, useCurrency } from '@/lib/format';
 
 export default function PaymentModal({ open, onClose, action, due, methods }) {
+    const money = useCurrency();
     const form = useForm({ amount: due > 0 ? due.toFixed(2) : '', method: methods[0].value, paid_on: today(), note: '' });
     return (
         <Modal open={open} onClose={onClose} title="Record payment" size="sm">

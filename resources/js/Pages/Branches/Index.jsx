@@ -1,5 +1,5 @@
 import { useForm } from '@inertiajs/react';
-import { Plus, Pencil, MapPin, Phone, Store } from 'lucide-react';
+import { Plus, Pencil, MapPin, Phone, Store, Lock } from 'lucide-react';
 import { useState } from 'react';
 import AppLayout from '@/Layouts/AppLayout';
 import { Badge, Button, Card, ConfirmDelete, Input, Modal, PageHeader, Toggle } from '@/Components/ui';
@@ -31,7 +31,7 @@ export default function BranchesIndex({ branches, limit }) {
             />
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                 {branches.map((b) => (
-                    <Card key={b.id}>
+                    <Card key={b.id} className={b.is_locked ? 'relative overflow-hidden bg-slate-50' : ''}>
                         <div className="flex items-start justify-between">
                             <div className="flex items-center gap-3">
                                 <div className="rounded-xl bg-brand-50 p-2.5 text-brand-600"><Store className="h-5 w-5" /></div>
@@ -40,7 +40,7 @@ export default function BranchesIndex({ branches, limit }) {
                                     <div className="text-xs text-slate-500">Code {b.code || '-'}</div>
                                 </div>
                             </div>
-                            {b.is_active ? <Badge color="green">Active</Badge> : <Badge>Inactive</Badge>}
+                            {b.is_locked ? <Badge><Lock className="mr-1 h-3 w-3" />Locked</Badge> : b.is_active ? <Badge color="green">Active</Badge> : <Badge>Inactive</Badge>}
                         </div>
                         <div className="mt-4 space-y-1 text-sm text-slate-600">
                             {b.address && <div className="flex items-center gap-2"><MapPin className="h-3.5 w-3.5" />{b.address}</div>}
@@ -50,9 +50,12 @@ export default function BranchesIndex({ branches, limit }) {
                             <div><div className="text-xs text-slate-500">Staff</div><div className="font-semibold">{b.users_count}</div></div>
                             <div><div className="text-xs text-slate-500">Stock value</div><div className="font-semibold">{fmt(b.stock_value)}</div></div>
                         </div>
+                        {b.is_locked && (
+                            <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">This branch is locked on your current plan. Contact Fera Solution to activate it.</p>
+                        )}
                         <div className="mt-3 flex justify-end gap-1">
-                            {can('branches.edit') && <Button variant="ghost" size="sm" icon={Pencil} onClick={() => open(b)}>Edit</Button>}
-                            {can('branches.delete') && <ConfirmDelete url={route('branches.destroy', b.id)} message="Only empty branches can be deleted. Deactivate branches that have history." />}
+                            {can('branches.edit') && !b.is_locked && <Button variant="ghost" size="sm" icon={Pencil} onClick={() => open(b)}>Edit</Button>}
+                            {can('branches.delete') && !b.is_locked && <ConfirmDelete url={route('branches.destroy', b.id)} message="Only empty branches can be deleted. Deactivate branches that have history." />}
                         </div>
                     </Card>
                 ))}

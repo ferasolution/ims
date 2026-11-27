@@ -1,10 +1,10 @@
 import { useForm } from '@inertiajs/react';
 import { ImagePlus } from 'lucide-react';
 import AppLayout from '@/Layouts/AppLayout';
-import { Badge, Button, Card, Input, PageHeader, StatusBadge, Toggle } from '@/Components/ui';
+import { Badge, Button, Card, Input, PageHeader, Select, StatusBadge, Textarea, Toggle } from '@/Components/ui';
 import { date, money, usePermissions } from '@/lib/format';
 
-export default function Settings({ business, logo, settings, plan, trialEndsAt }) {
+export default function Settings({ business, logo, settings, plan, trialEndsAt, jewellery, branches }) {
     const can = usePermissions();
     const { data, setData, post, processing, errors, transform } = useForm({ ...business, logo: null, settings });
     const set = (k, v) => setData('settings', { ...data.settings, [k]: v });
@@ -41,6 +41,34 @@ export default function Settings({ business, logo, settings, plan, trialEndsAt }
                         </div>
                         <div className="mt-4"><Toggle checked={!!data.settings.low_stock_alerts} onChange={(v) => set('low_stock_alerts', v)} label="Show low stock alerts" /></div>
                     </Card>
+                    {jewellery && (
+                        <>
+                            <Card title="Weight units (verify with your local practice)">
+                                <div className="grid gap-4 sm:grid-cols-4">
+                                    <Input label="1 Tola = grams" value={data.settings.tola_g} onChange={(e) => set('tola_g', e.target.value)} error={errors['settings.tola_g']} />
+                                    <Input label="1 Masha = grams" value={data.settings.masha_g} onChange={(e) => set('masha_g', e.target.value)} error={errors['settings.masha_g']} />
+                                    <Input label="1 Ratti = grams" value={data.settings.ratti_g} onChange={(e) => set('ratti_g', e.target.value)} error={errors['settings.ratti_g']} />
+                                    <Input label="1 Point = grams" value={data.settings.point_g} onChange={(e) => set('point_g', e.target.value)} error={errors['settings.point_g']} hint="Shops differ, please confirm" />
+                                    <Input label="Weight decimals shown" type="number" value={data.settings.weight_decimals} onChange={(e) => set('weight_decimals', e.target.value)} />
+                                    <Select label="Default entry unit" value={data.settings.default_weight_unit} onChange={(e) => set('default_weight_unit', e.target.value)} options={['g', 'tola', 'masha', 'ratti'].map((u) => ({ value: u, label: u }))} />
+                                    <Input label="Currency decimals" type="number" value={data.settings.currency_decimals} onChange={(e) => set('currency_decimals', e.target.value)} />
+                                    <Input label="Timezone" value={data.settings.timezone} onChange={(e) => set('timezone', e.target.value)} error={errors['settings.timezone']} />
+                                </div>
+                            </Card>
+                            <Card title="Pricing defaults">
+                                <div className="grid gap-4 sm:grid-cols-3">
+                                    <Select label="Pricing method" value={data.settings.pricing_method} onChange={(e) => set('pricing_method', e.target.value)} options={[{ value: 'fine', label: 'Fine gold x 24K rate' }, { value: 'karat', label: 'Alloy weight x karat rate' }, { value: 'metals', label: 'Gold and silver valued separately' }]} />
+                                    <Select label="Default making type" value={data.settings.default_making_type} onChange={(e) => set('default_making_type', e.target.value)} options={[{ value: 'per_gram', label: 'Per gram' }, { value: 'percent', label: '% of gold value' }, { value: 'fixed', label: 'Fixed' }, { value: 'per_piece', label: 'Per piece' }]} />
+                                    <Input label="Default making value" value={data.settings.default_making_value} onChange={(e) => set('default_making_value', e.target.value)} />
+                                    <Select label="Default wastage type" value={data.settings.default_wastage_type} onChange={(e) => set('default_wastage_type', e.target.value)} options={[{ value: 'percent', label: '% of gold weight' }, { value: 'weight', label: 'Grams' }]} />
+                                    <Input label="Default wastage value" value={data.settings.default_wastage_value} onChange={(e) => set('default_wastage_value', e.target.value)} />
+                                    <Input label="Old gold deduction %" value={data.settings.old_gold_deduction_percent} onChange={(e) => set('old_gold_deduction_percent', e.target.value)} />
+                                    <Input label="Item code prefix" value={data.settings.item_prefix} onChange={(e) => set('item_prefix', e.target.value)} error={errors['settings.item_prefix']} />
+                                    <Textarea className="sm:col-span-3" label="Invoice terms" value={data.settings.invoice_terms ?? ''} onChange={(e) => set('invoice_terms', e.target.value)} />
+                                </div>
+                            </Card>
+                        </>
+                    )}
                     {can('settings.edit') && <Button type="submit" loading={processing}>Save settings</Button>}
                 </div>
                 <div className="space-y-6">
@@ -65,6 +93,12 @@ export default function Settings({ business, logo, settings, plan, trialEndsAt }
                             )}
                             <p className="pt-2 text-xs text-slate-500">Your store URL: <span className="font-mono">{window.location.host}/{business.slug}</span></p>
                             <p className="text-xs text-slate-500">To change plan, contact Fera Solution support.</p>
+                            {branches?.some((b) => b.is_locked) && (
+                                <div className="pt-2">
+                                    <div className="text-xs font-semibold text-slate-500 uppercase">Branches</div>
+                                    {branches.map((b) => <div key={b.id} className="flex justify-between text-sm"><span>{b.name}</span>{b.is_locked ? <Badge>Locked</Badge> : <Badge color="green">Active</Badge>}</div>)}
+                                </div>
+                            )}
                         </div>
                     </Card>
                 </div>

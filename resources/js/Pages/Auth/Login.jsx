@@ -1,10 +1,10 @@
 import { Link, router, useForm } from '@inertiajs/react';
-import { ShieldCheck, UserCog, User } from 'lucide-react';
+import { ShieldCheck, UserCog, User, Gem, Boxes } from 'lucide-react';
 import { useState } from 'react';
 import GuestLayout from '@/Layouts/GuestLayout';
 import { Button, Input } from '@/Components/ui';
 
-export default function Login({ demoAvailable }) {
+export default function Login({ demoAvailable, jewelleryDemo }) {
     const { data, setData, post, processing, errors } = useForm({ email: '', password: '', remember: true });
     const [demoBusy, setDemoBusy] = useState(null);
 
@@ -62,6 +62,21 @@ export default function Login({ demoAvailable }) {
                             >
                                 <Icon className="h-5 w-5" />
                                 {demoBusy === role ? 'Opening...' : name}
+                            </button>
+                        ))}
+                    </div>
+                </div>
+            )}
+
+            {jewelleryDemo && (
+                <div className="mt-4 rounded-2xl border border-dashed border-amber-300 bg-amber-50/60 p-4">
+                    <p className="flex items-center gap-2 text-sm font-semibold text-slate-800"><Gem className="h-4 w-4 text-amber-600" /> Gold jewellery demo</p>
+                    <p className="mt-0.5 text-xs text-slate-500">Al-Noor Jewellers, Karachi. Tola-masha-ratti weights, daily gold rates, old gold exchange, PKR.</p>
+                    <div className="mt-3 grid grid-cols-4 gap-2">
+                        {[['jw_owner', 'Owner', ShieldCheck], ['jw_manager', 'Manager', UserCog], ['jw_cashier', 'Cashier', User], ['jw_inventory', 'Stock', Boxes]].map(([role, name, Icon]) => (
+                            <button key={role} onClick={() => demo(role)} disabled={!!demoBusy} className="flex flex-col items-center gap-1 rounded-xl border border-slate-200 bg-white px-2 py-3 text-xs font-semibold text-slate-700 hover:border-amber-400 hover:text-amber-700 disabled:opacity-50">
+                                <Icon className="h-5 w-5" />
+                                {demoBusy === role ? '...' : name}
                             </button>
                         ))}
                     </div>

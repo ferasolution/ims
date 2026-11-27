@@ -1,11 +1,11 @@
-import { useForm } from '@inertiajs/react';
+import { router, useForm } from '@inertiajs/react';
 import { KeyRound } from 'lucide-react';
 import { useState } from 'react';
 import PlatformLayout from '@/Layouts/PlatformLayout';
 import { Badge, Button, Card, Input, Modal, PageHeader, Select, StatusBadge, Table } from '@/Components/ui';
 import { dateTime, money } from '@/lib/format';
 
-export default function TenantShow({ tenant, users, plans, usage }) {
+export default function TenantShow({ tenant, users, plans, usage, branches }) {
     const form = useForm({ status: tenant.status, plan_id: tenant.plan_id ?? '', trial_ends_at: tenant.trial_ends_at?.slice(0, 10) ?? '' });
     const del = useForm({ confirm: '' });
     const [resetUser, setResetUser] = useState(null);
@@ -45,6 +45,16 @@ export default function TenantShow({ tenant, users, plans, usage }) {
                             <Input label="Trial ends" type="date" value={form.data.trial_ends_at} onChange={(e) => form.setData('trial_ends_at', e.target.value)} />
                             <Button type="submit" loading={form.processing} className="w-full">Update store</Button>
                         </form>
+                    </Card>
+                    <Card title="Branches" padded={false}>
+                        <ul className="divide-y divide-slate-100">
+                            {branches.map((b) => (
+                                <li key={b.id} className="flex items-center justify-between px-5 py-2.5 text-sm">
+                                    <span>{b.name}</span>
+                                    <Button size="sm" variant={b.is_locked ? 'soft' : 'ghost'} onClick={() => router.post(route('platform.branches.lock', b.id), {}, { preserveScroll: true })}>{b.is_locked ? 'Unlock' : 'Lock'}</Button>
+                                </li>
+                            ))}
+                        </ul>
                     </Card>
                     <Card title="Danger zone">
                         <p className="text-sm text-slate-600">Deleting a store removes all of its products, sales and users permanently.</p>

@@ -100,14 +100,14 @@ class AppSmokeTest extends TestCase
         $user = $this->loginAs('cashier@alnoor.demo');
         $s = '/'.$user->tenant->slug;
         $this->inTenant($user);
-        $item = JwItem::where('status', 'available')->first();
+        $item = JwItem::where('status', 'available')->orderByDesc('gross_weight')->first();
         $customer = Customer::first();
         app(Tenancy::class)->set(null);
 
         $payload = [
             'customer_id' => $customer->id,
             'items' => [['id' => $item->id]],
-            'old_gold' => [['description' => 'Old ring', 'gross_weight' => ['value' => '1', 'unit' => 'tola'], 'karat' => '21K', 'deduction_percent' => 2]],
+            'old_gold' => [['description' => 'Old ring', 'gross_weight' => ['value' => '2', 'unit' => 'g'], 'karat' => '21K', 'deduction_percent' => 2]],
             'payments' => [['method' => 'cash', 'amount' => 1000]],
             'request_id' => 'test-1',
         ];

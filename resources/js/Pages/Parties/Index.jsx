@@ -1,4 +1,4 @@
-import { useForm } from '@inertiajs/react';
+import { Link, useForm, usePage } from '@inertiajs/react';
 import { Plus, Pencil, Mail, Phone } from 'lucide-react';
 import { useState } from 'react';
 import AppLayout from '@/Layouts/AppLayout';
@@ -10,6 +10,8 @@ const EMPTY = { name: '', company: '', email: '', phone: '', address: '', tax_nu
 export default function PartiesIndex({ type, parties, filters }) {
     const fmt = useCurrency();
     const can = usePermissions();
+    const { tenant } = usePage().props;
+    const jewellery = tenant?.business_type === 'jewellery';
     const [editing, setEditing] = useState(null);
     const form = useForm(EMPTY);
     const singular = type === 'suppliers' ? 'supplier' : 'customer';
@@ -53,7 +55,11 @@ export default function PartiesIndex({ type, parties, filters }) {
                             {parties.data.map((p) => (
                                 <tr key={p.id} className="hover:bg-slate-50/60">
                                     <td className="td">
-                                        <div className="font-medium text-slate-800">{p.company || p.name}</div>
+                                        {jewellery && type === 'customers' ? (
+                                            <Link href={route('jw.ledger.show', p.id)} className="font-medium text-brand-600 hover:underline">{p.company || p.name}</Link>
+                                        ) : (
+                                            <div className="font-medium text-slate-800">{p.company || p.name}</div>
+                                        )}
                                         {p.company && <div className="text-xs text-slate-500">{p.name}</div>}
                                     </td>
                                     <td className="td text-xs text-slate-600">
@@ -63,7 +69,7 @@ export default function PartiesIndex({ type, parties, filters }) {
                                     <td className="td text-slate-600">{p.address || '-'}</td>
                                     <td className="td text-right">{p.orders_count}</td>
                                     <td className="td text-right">{fmt(p.orders_total)}</td>
-                                    <td className={`td text-right font-semibold ${p.balance_due > 0 ? 'text-rose-600' : 'text-slate-400'}`}>{fmt(p.balance_due)}</td>
+                                    <td className={`td text-right font-semibold ${p.balance_due > 0 ? 'text-rose-600' : p.balance_due < 0 ? 'text-emerald-600' : 'text-slate-400'}`}>{p.balance_due < 0 ? `${fmt(-p.balance_due)} credit` : fmt(p.balance_due)}</td>
                                     <td className="td text-right">
                                         {can(`${type}.edit`) && <Button variant="ghost" size="sm" icon={Pencil} onClick={() => open(p)}>Edit</Button>}
                                         {can(`${type}.delete`) && <ConfirmDelete url={route(`${type}.destroy`, p.id)} message="Past transactions keep their history." />}

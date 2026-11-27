@@ -68,7 +68,7 @@ class ItemController extends JewelleryController
         $data = $this->validated($request);
         $item = DB::transaction(function () use ($data, $request) {
             $data['item_code'] = DocumentNumber::next(JwItem::class, 'item_code', $this->ctx()->settings()['item_prefix'] ?? 'JW');
-            $data['barcode'] = $data['barcode'] ?: $data['item_code'];
+            $data['barcode'] = ($data['barcode'] ?? null) ?: $data['item_code'];
             $data['photos'] = $this->storePhotos($request);
             $data['created_by'] = auth()->id();
             $data['branch_id'] = $this->branchId();
