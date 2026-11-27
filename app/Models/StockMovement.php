@@ -14,6 +14,11 @@ class StockMovement extends Model
 
     protected $casts = ['quantity' => 'float', 'balance_after' => 'float'];
 
+    public function source(): \Illuminate\Database\Eloquent\Relations\MorphTo
+    {
+        return $this->morphTo();
+    }
+
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);
