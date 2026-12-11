@@ -12,6 +12,15 @@ return new class extends Migration
         if (! $tenant) {
             return;
         }
+        // uploads/ is not in git, so the logo ships in public/brand and is copied into the store's uploads
+        $src = public_path('brand/friends-homoeo.png');
+        $dir = public_path('uploads/logos');
+        if (is_file($src)) {
+            if (! is_dir($dir)) {
+                @mkdir($dir, 0755, true);
+            }
+            @copy($src, $dir.'/friends-homoeo.png');
+        }
         $address = 'Shop # 6, 5C, Street # 1, Jinnah Women University, Opp. Matric Board Office, North Nazimabad, Karachi';
         $settings = json_decode($tenant->settings ?? '{}', true) ?: [];
         $settings['tagline'] = 'Whole Saler & Retailer';
