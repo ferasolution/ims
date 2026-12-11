@@ -121,6 +121,7 @@ class ClinicController extends Controller
         ]);
         $data['items'] = $this->normaliseItems($data['items'] ?? []);
         $visit = $clinic->complete($visit, $data);
+        \App\Services\WhatsApp\AutoSender::visit($visit);
 
         return redirect()->route('ph.clinic.show', $visit)->with('success', "Bill {$visit->visit_no} saved for {$visit->patient_name}.");
     }
@@ -197,8 +198,9 @@ class ClinicController extends Controller
         $data['items'] = collect($data['items'] ?? [])->map(fn ($i) => $i + ['quantity' => $i['mode'] === 'loose' ? ($i['loose_qty'] ?? 0) : ($i['quantity'] ?? 0)])->all();
 
         $visit = $clinic->create($data + ['branch_id' => $this->clinicBranch()->id]);
+        \App\Services\WhatsApp\AutoSender::visit($visit);
 
-        return redirect()->route('ph.clinic.show', $visit)->with('success', "Fee slip {$visit->visit_no} saved. Token #{$visit->token_no}.");
+        return redirect()->route('ph.clinic.show', $visit)->with('success', "Bill {$visit->visit_no} saved.");
     }
 
     public function show(ClinicVisit $visit)

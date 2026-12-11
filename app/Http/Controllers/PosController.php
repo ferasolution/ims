@@ -72,8 +72,9 @@ class PosController extends Controller
 
         $sale = $sales->create($data + ['branch_id' => $this->branchId(), 'channel' => 'pos']);
         $sale->load(['items.product:id,name,sku,potency', 'customer:id,name,phone', 'user:id,name', 'branch:id,name,address,phone']);
+        \App\Services\WhatsApp\AutoSender::sale($sale);
 
-        return response()->json(['sale' => $sale]);
+        return response()->json(['sale' => $sale, 'whatsapp_auto' => (bool) ($sale->customer?->phone && $this->tenant()->setting('wa_auto_invoice', false) && \App\Services\WhatsApp\AutoSender::connected($this->tenant()))]);
     }
 
     protected function productQuery()

@@ -62,6 +62,10 @@ class ResolveTenant
         URL::defaults(['tenant' => $tenant->slug]);
         $route->forgetParameter('tenant');
 
+        if ($tenant->isPharmacy() && $request->isMethod('GET')) {
+            \App\Services\WhatsApp\AutoSender::dailyReminders($tenant);
+        }
+
         return $next($request);
     }
 }

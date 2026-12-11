@@ -26,6 +26,10 @@ export default function ClinicVisitShow({ visit }) {
     );
 
     const sendRx = () => {
+        if (tenant.whatsapp_connected) {
+            router.post(route('whatsapp.visit', visit.id), {}, { preserveScroll: true });
+            return;
+        }
         window.open(waLink(visit.patient_phone, visitMessage(visit, tenant), country), '_blank');
         router.post(route('ph.clinic.sent', visit.id), { kind: 'rx' }, { preserveScroll: true });
     };

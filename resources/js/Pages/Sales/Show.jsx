@@ -1,4 +1,4 @@
-import { usePage } from '@inertiajs/react';
+import { router, usePage } from '@inertiajs/react';
 import { MessageCircle, Printer, Receipt as ReceiptIcon, Undo2, Wallet } from 'lucide-react';
 import { saleMessage, waLink } from '@/lib/whatsapp';
 import { useState } from 'react';
@@ -24,7 +24,9 @@ export default function SaleShow({ sale }) {
                     back={route('sales.index')}
                     actions={
                         <>
-                            {pharmacy && (
+                            {tenant.whatsapp_connected && sale.customer?.phone ? (
+                                <Button variant="success" icon={MessageCircle} onClick={() => router.post(route('whatsapp.sale', sale.id), {}, { preserveScroll: true })}>Send on WhatsApp</Button>
+                            ) : pharmacy && (
                                 <a href={waLink(sale.customer?.phone, saleMessage(sale, tenant), tenant.settings?.whatsapp_country_code ?? '92')} target="_blank" rel="noreferrer">
                                     <Button variant="success" icon={MessageCircle}>WhatsApp</Button>
                                 </a>

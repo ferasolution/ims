@@ -1,5 +1,5 @@
 import { Head, Link, usePage } from '@inertiajs/react';
-import { LayoutDashboard, Building, CreditCard, UserCircle2, LogOut } from 'lucide-react';
+import { LayoutDashboard, Building, CreditCard, UserCircle2, LogOut, MessageCircle } from 'lucide-react';
 import Flash from '@/Components/Flash';
 import Logo from '@/Components/Logo';
 import { cx } from '@/Components/ui';
@@ -8,6 +8,7 @@ const NAV = [
     { label: 'Overview', icon: LayoutDashboard, route: 'platform.dashboard' },
     { label: 'Stores', icon: Building, route: 'platform.tenants.index', match: 'platform.tenants.*' },
     { label: 'Plans & Pricing', icon: CreditCard, route: 'platform.plans.index' },
+    { label: 'WhatsApp', icon: MessageCircle, route: 'platform.whatsapp' },
     { label: 'My Profile', icon: UserCircle2, route: 'platform.profile' },
 ];
 

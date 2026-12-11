@@ -88,6 +88,7 @@ class HandleInertiaRequests extends Middleware
             'clinic_waiting' => $tenant->isPharmacy() && \App\Services\Pharmacy\ClinicService::hasWorkflow() ? \App\Models\ClinicVisit::where('status', 'waiting')->count() : 0,
             'followups_due' => $tenant->isPharmacy() && \App\Services\Pharmacy\ClinicService::hasWorkflow() ? \App\Models\ClinicVisit::completed()->whereNull('reminder_sent_at')
                 ->whereBetween('follow_up_date', [now()->subDays(7)->toDateString(), now()->addDay()->toDateString()])->count() : 0,
+            'whatsapp_connected' => \App\Services\WhatsApp\AutoSender::connected($tenant),
             'branch_kind' => $tenancy->branch()?->kind,
             'rates' => $jewellery ? \App\Support\Jewellery\RateSheet::fromRate(\App\Models\MetalRate::current(), $tenant->allSettings()) : null,
         ];

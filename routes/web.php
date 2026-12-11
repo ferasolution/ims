@@ -7,6 +7,8 @@ use Illuminate\Support\Facades\Route;
 // Public site, auth and signup
 Route::get('/', [Controllers\LandingController::class, 'index'])->name('home');
 Route::post('/deploy/refresh', [Controllers\DeployController::class, 'refresh'])->name('deploy.refresh');
+Route::get('/webhooks/whatsapp', [Controllers\WhatsAppWebhookController::class, 'verify'])->name('webhooks.whatsapp');
+Route::post('/webhooks/whatsapp', [Controllers\WhatsAppWebhookController::class, 'receive']);
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [Controllers\Auth\LoginController::class, 'show'])->name('login');
@@ -30,6 +32,8 @@ Route::middleware(['auth', 'platform'])->prefix('platform')->name('platform.')->
     Route::delete('/tenants/{tenant}', [Platform\TenantController::class, 'destroy'])->name('tenants.destroy');
     Route::post('/branches/{branch}/lock', [Platform\TenantController::class, 'toggleBranchLock'])->name('branches.lock');
     Route::post('/users/{user}/password', [Platform\TenantController::class, 'resetPassword'])->name('users.password');
+    Route::get('/whatsapp', [Platform\WhatsAppController::class, 'edit'])->name('whatsapp');
+    Route::post('/whatsapp', [Platform\WhatsAppController::class, 'update'])->name('whatsapp.update');
     Route::get('/plans', [Platform\PlanController::class, 'index'])->name('plans.index');
     Route::post('/plans', [Platform\PlanController::class, 'store'])->name('plans.store');
     Route::put('/plans/{plan}', [Platform\PlanController::class, 'update'])->name('plans.update');
@@ -222,4 +226,13 @@ Route::middleware(['auth', 'tenant'])
 
         Route::get('/settings', [Controllers\SettingController::class, 'index'])->name('settings.index')->middleware('can:settings.view');
         Route::post('/settings', [Controllers\SettingController::class, 'update'])->name('settings.update')->middleware('can:settings.edit');
+        Route::get('/whatsapp', [Controllers\WhatsAppController::class, 'index'])->name('whatsapp.index')->middleware('can:settings.view');
+        Route::post('/whatsapp/connect', [Controllers\WhatsAppController::class, 'connect'])->name('whatsapp.connect')->middleware('can:settings.edit');
+        Route::post('/whatsapp/disconnect', [Controllers\WhatsAppController::class, 'disconnect'])->name('whatsapp.disconnect')->middleware('can:settings.edit');
+        Route::post('/whatsapp/templates', [Controllers\WhatsAppController::class, 'templates'])->name('whatsapp.templates')->middleware('can:settings.edit');
+        Route::post('/whatsapp/automation', [Controllers\WhatsAppController::class, 'automation'])->name('whatsapp.automation')->middleware('can:settings.edit');
+        Route::post('/whatsapp/test', [Controllers\WhatsAppController::class, 'test'])->name('whatsapp.test')->middleware('can:settings.edit');
+        Route::post('/whatsapp/sale/{sale}', [Controllers\WhatsAppController::class, 'sendSale'])->name('whatsapp.sale')->middleware('can:sales.view');
+        Route::post('/whatsapp/visit/{visit}', [Controllers\WhatsAppController::class, 'sendVisit'])->name('whatsapp.visit')->middleware('can:clinic.view');
+        Route::post('/whatsapp/reminder/{visit}', [Controllers\WhatsAppController::class, 'sendReminder'])->name('whatsapp.reminder')->middleware('can:clinic.view');
     });

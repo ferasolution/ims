@@ -10,6 +10,7 @@ import { ScanButton, ScannerModal } from '@/Components/Scanner';
 import { Button, Modal, cx } from '@/Components/ui';
 import { qty, useCurrency } from '@/lib/format';
 import { saleMessage, waLink } from '@/lib/whatsapp';
+import { router } from '@inertiajs/react';
 
 const METHODS = [
     { value: 'cash', label: 'Cash', icon: Banknote },
@@ -228,7 +229,7 @@ export default function Pos({ categories, customers, products: initial, pharmacy
                 payment_method: method,
                 paid_amount: Number(tendered) || 0,
             });
-            setReceipt(data.sale);
+            setReceipt({ ...data.sale, whatsapp_auto: data.whatsapp_auto });
             setPayOpen(false);
             setCart([]);
             resetDiscount();
@@ -592,7 +593,13 @@ export default function Pos({ categories, customers, products: initial, pharmacy
                             <Receipt sale={receipt} tenant={tenant} />
                         </div>
                         <div className="mt-4 flex justify-end gap-2">
-                            {pharmacy && (
+                            {tenant.whatsapp_connected ? (
+                                receipt.whatsapp_auto ? (
+                                    <span className="flex items-center gap-1 self-center text-sm font-semibold text-emerald-700"><MessageCircle className="h-4 w-4" /> Bill sent on WhatsApp</span>
+                                ) : receipt.customer?.phone ? (
+                                    <Button variant="success" icon={MessageCircle} onClick={() => router.post(route('whatsapp.sale', receipt.id), {}, { preserveState: true, preserveScroll: true, onSuccess: () => setReceipt((r) => ({ ...r, whatsapp_auto: true })) })}>Send bill on WhatsApp</Button>
+                                ) : null
+                            ) : pharmacy && (
                                 <a href={waLink(receipt.customer?.phone, saleMessage(receipt, tenant), pharmacy.country)} target="_blank" rel="noreferrer">
                                     <Button variant="success" icon={MessageCircle}>WhatsApp bill</Button>
                                 </a>

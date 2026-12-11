@@ -1,7 +1,7 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     LayoutDashboard, ScanBarcode, Receipt, FilePlus2, Undo2, ShoppingCart, Truck, Package, Tags, Boxes, History,
-    ArrowLeftRight, SlidersHorizontal, Printer, Users, UserCog, ShieldCheck, Store, Settings, BarChart3, Menu, X,
+    ArrowLeftRight, SlidersHorizontal, Printer, Users, UserCog, ShieldCheck, Store, Settings, BarChart3, Menu, X, MessageCircle,
     Bell, LogOut, ChevronDown, UserCircle2, Building2, Gem, TrendingUp, Recycle, Lock, Stethoscope, CalendarClock, Landmark, Wallet,
     Activity, HandCoins, ListChecks, ClipboardList, Pill,
 } from 'lucide-react';
@@ -40,6 +40,7 @@ const NAV = [
         { label: 'Roles & Permissions', icon: ShieldCheck, route: 'roles.index', perm: 'roles.view' },
         { label: 'Branches', icon: Store, route: 'branches.index', perm: 'branches.view' },
         { label: 'Settings', icon: Settings, route: 'settings.index', perm: 'settings.view' },
+        { label: 'WhatsApp', icon: MessageCircle, route: 'whatsapp.index', perm: 'settings.view' },
     ] },
 ];
 
@@ -66,6 +67,7 @@ const JW_NAV = [
         { label: 'Roles & Permissions', icon: ShieldCheck, route: 'roles.index', perm: 'roles.view' },
         { label: 'Branches', icon: Store, route: 'branches.index', perm: 'branches.view' },
         { label: 'Settings', icon: Settings, route: 'settings.index', perm: 'settings.view' },
+        { label: 'WhatsApp', icon: MessageCircle, route: 'whatsapp.index', perm: 'settings.view' },
     ] },
 ];
 
@@ -110,6 +112,7 @@ const PH_NAV = [
         { label: 'Roles & Permissions', icon: ShieldCheck, route: 'roles.index', perm: 'roles.view' },
         { label: 'Branches', icon: Store, route: 'branches.index', perm: 'branches.view' },
         { label: 'Settings', icon: Settings, route: 'settings.index', perm: 'settings.view' },
+        { label: 'WhatsApp', icon: MessageCircle, route: 'whatsapp.index', perm: 'settings.view' },
     ] },
 ];
 

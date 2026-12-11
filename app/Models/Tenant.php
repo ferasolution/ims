@@ -16,6 +16,11 @@ class Tenant extends Model
     ];
 
     public const DEFAULT_SETTINGS = [
+        'wa_auto_invoice' => false,
+        'wa_auto_visit' => true,
+        'wa_auto_reminder' => true,
+        'wa_reminder_days_before' => 1,
+        'wa_reminder_hour' => 10,
         'currency' => 'USD',
         'currency_symbol' => '$',
         'default_tax_rate' => 8.875,

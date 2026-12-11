@@ -13,6 +13,10 @@ export default function ClinicIndex({ visits, totals, today, filters, doctors, w
     const can = usePermissions();
     const { tenant } = usePage().props;
     const remind = (f) => {
+        if (tenant.whatsapp_connected) {
+            router.post(route('whatsapp.reminder', f.id), {}, { preserveScroll: true });
+            return;
+        }
         window.open(waLink(f.patient_phone, reminderMessage(f, tenant), tenant.settings.whatsapp_country_code), '_blank');
         router.post(route('ph.clinic.sent', f.id), { kind: 'reminder' }, { preserveScroll: true });
     };
