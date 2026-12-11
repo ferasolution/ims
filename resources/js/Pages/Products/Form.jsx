@@ -1,4 +1,4 @@
-import { useForm } from '@inertiajs/react';
+import { useForm, usePage } from '@inertiajs/react';
 import { RefreshCw, ImagePlus } from 'lucide-react';
 import AppLayout from '@/Layouts/AppLayout';
 import Barcode from '@/Components/Barcode';
@@ -11,8 +11,12 @@ const randomEan = () => {
     return base + ((10 - (sum % 10)) % 10);
 };
 
-export default function ProductForm({ product, categories, brands, units, defaultTax }) {
+export default function ProductForm({ product, categories, brands, units, defaultTax, pharmacy = false, suppliers = [] }) {
     const editing = !!product;
+    const { tenant } = usePage().props;
+    const sym = tenant?.settings?.currency_symbol ?? '$';
+    const dp = Number(tenant?.settings?.currency_decimals ?? 2);
+    const m = (v) => money(v, sym, dp);
     const { data, setData, post, processing, errors, progress, transform } = useForm({
         name: product?.name ?? '',
         sku: product?.sku ?? '',
@@ -28,6 +32,17 @@ export default function ProductForm({ product, categories, brands, units, defaul
         description: product?.description ?? '',
         is_active: product?.is_active ?? true,
         opening_stock: '',
+        opening_batch_no: '',
+        opening_exp_date: '',
+        potency: product?.potency ?? '',
+        form: product?.form ?? '',
+        manufacturer: product?.manufacturer ?? '',
+        pack_size: product?.pack_size ?? '',
+        loose_unit: product?.loose_unit ?? '',
+        loose_price: product?.loose_price ?? '',
+        allow_loose: product?.allow_loose ?? false,
+        reorder_quantity: product?.reorder_quantity ?? '',
+        supplier_id: product?.supplier_id ?? '',
         image: null,
         remove_image: false,
     });
@@ -36,7 +51,7 @@ export default function ProductForm({ product, categories, brands, units, defaul
 
     const submit = (e) => {
         e.preventDefault();
-        transform((d) => ({ ...d, is_active: d.is_active ? 1 : 0, remove_image: d.remove_image ? 1 : 0 }));
+        transform((d) => ({ ...d, is_active: d.is_active ? 1 : 0, remove_image: d.remove_image ? 1 : 0, allow_loose: d.allow_loose ? 1 : 0 }));
         const opts = { forceFormData: true };
         if (editing) post(route('products.update', product.id), opts);
         else post(route('products.store'), opts);
@@ -58,22 +73,51 @@ export default function ProductForm({ product, categories, brands, units, defaul
                         </div>
                     </Card>
 
+                    {pharmacy && (
+                        <Card title="Medicine details">
+                            <div className="grid gap-4 sm:grid-cols-3">
+                                <Input label="Potency" value={data.potency} onChange={(e) => setData('potency', e.target.value)} error={errors.potency} placeholder="30, 200, 1M, Q, 6X" />
+                                <Select label="Form" value={data.form} onChange={(e) => setData('form', e.target.value)} placeholder="None" options={['Dilution', 'Mother Tincture', 'Biochemic', 'Bio Combination', 'Tablet', 'Syrup', 'Drops', 'Ointment', 'Globules', 'Other'].map((v) => ({ value: v, label: v }))} />
+                                <Input label="Manufacturer" value={data.manufacturer} onChange={(e) => setData('manufacturer', e.target.value)} placeholder="Schwabe, SBL, Masood..." />
+                                <Select label="Main supplier" value={data.supplier_id} onChange={(e) => setData('supplier_id', e.target.value)} placeholder="None" options={suppliers.map((x) => ({ value: x.id, label: x.company || x.name }))} />
+                                <Input label="Reorder quantity" type="number" step="0.01" value={data.reorder_quantity} onChange={(e) => setData('reorder_quantity', e.target.value)} hint="How much to order when low" />
+                            </div>
+                            <div className="mt-5 rounded-xl border border-sky-100 bg-sky-50/50 p-4">
+                                <Toggle checked={!!data.allow_loose} onChange={(v) => setData('allow_loose', v)} label="Sell loose (10ml, 20ml, 10 tab...)" />
+                                {data.allow_loose && (
+                                    <div className="mt-4 grid gap-4 sm:grid-cols-3">
+                                        <Select label="Loose unit" value={data.loose_unit} onChange={(e) => setData('loose_unit', e.target.value)} error={errors.loose_unit} placeholder="Choose" options={['ml', 'tab', 'g', 'drop', 'pill'].map((v) => ({ value: v, label: v }))} />
+                                        <Input label={`Pack size (${data.loose_unit || 'units'} per bottle/pack)`} type="number" step="0.001" value={data.pack_size} onChange={(e) => setData('pack_size', e.target.value)} error={errors.pack_size} />
+                                        <Input label={`Price per ${data.loose_unit || 'unit'} (${sym})`} type="number" step="0.01" value={data.loose_price} onChange={(e) => setData('loose_price', e.target.value)} error={errors.loose_price}
+                                            hint={Number(data.pack_size) > 0 && Number(data.price) > 0 ? `Pack price / size = ${m(Number(data.price) / Number(data.pack_size))}` : undefined} />
+                                    </div>
+                                )}
+                            </div>
+                        </Card>
+                    )}
+
                     <Card title="Pricing">
                         <div className="grid gap-4 sm:grid-cols-3">
-                            <Input label="Cost price ($)" type="number" step="0.01" value={data.cost_price} onChange={(e) => setData('cost_price', e.target.value)} error={errors.cost_price} />
-                            <Input label="Selling price ($)" type="number" step="0.01" value={data.price} onChange={(e) => setData('price', e.target.value)} error={errors.price} />
-                            <Input label="Sales tax (%)" type="number" step="0.001" value={data.tax_rate} onChange={(e) => setData('tax_rate', e.target.value)} error={errors.tax_rate} hint="Use 0 for tax-exempt groceries" />
+                            <Input label={`Cost price (${sym})`} type="number" step="0.01" value={data.cost_price} onChange={(e) => setData('cost_price', e.target.value)} error={errors.cost_price} />
+                            <Input label={`Selling price (${sym})`} type="number" step="0.01" value={data.price} onChange={(e) => setData('price', e.target.value)} error={errors.price} />
+                            <Input label="Sales tax (%)" type="number" step="0.001" value={data.tax_rate} onChange={(e) => setData('tax_rate', e.target.value)} error={errors.tax_rate} hint={pharmacy ? 'Usually 0 for medicines' : 'Use 0 for tax-exempt groceries'} />
                         </div>
                         <div className="mt-4 flex flex-wrap gap-6 rounded-lg bg-slate-50 px-4 py-3 text-sm">
-                            <span className="text-slate-600">Profit per unit: <strong className="text-slate-900">{money(Number(data.price || 0) - Number(data.cost_price || 0))}</strong></span>
+                            <span className="text-slate-600">Profit per unit: <strong className="text-slate-900">{m(Number(data.price || 0) - Number(data.cost_price || 0))}</strong></span>
                             <span className="text-slate-600">Margin: <strong className={margin < 15 ? 'text-amber-600' : 'text-emerald-600'}>{margin.toFixed(1)}%</strong></span>
-                            <span className="text-slate-600">Price with tax: <strong className="text-slate-900">{money(Number(data.price || 0) * (1 + Number(data.tax_rate || 0) / 100))}</strong></span>
+                            <span className="text-slate-600">Price with tax: <strong className="text-slate-900">{m(Number(data.price || 0) * (1 + Number(data.tax_rate || 0) / 100))}</strong></span>
                         </div>
                     </Card>
 
                     {!editing && (
                         <Card title="Opening stock">
                             <Input label="Quantity on hand in the current branch" type="number" step="0.01" value={data.opening_stock} onChange={(e) => setData('opening_stock', e.target.value)} error={errors.opening_stock} hint="Optional. Recorded as an opening stock movement." />
+                            {pharmacy && (
+                                <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                                    <Input label="Batch no." value={data.opening_batch_no} onChange={(e) => setData('opening_batch_no', e.target.value)} />
+                                    <Input label="Expiry date" type="date" value={data.opening_exp_date} onChange={(e) => setData('opening_exp_date', e.target.value)} error={errors.opening_exp_date} />
+                                </div>
+                            )}
                         </Card>
                     )}
                 </div>

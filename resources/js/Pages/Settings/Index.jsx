@@ -4,7 +4,7 @@ import AppLayout from '@/Layouts/AppLayout';
 import { Badge, Button, Card, Input, PageHeader, Select, StatusBadge, Textarea, Toggle } from '@/Components/ui';
 import { date, money, usePermissions } from '@/lib/format';
 
-export default function Settings({ business, logo, settings, plan, trialEndsAt, jewellery, branches }) {
+export default function Settings({ business, logo, settings, plan, trialEndsAt, jewellery, pharmacy = false, branches }) {
     const can = usePermissions();
     const { data, setData, post, processing, errors, transform } = useForm({ ...business, logo: null, settings });
     const set = (k, v) => setData('settings', { ...data.settings, [k]: v });
@@ -66,6 +66,43 @@ export default function Settings({ business, logo, settings, plan, trialEndsAt, 
                                     <Input label="Item code prefix" value={data.settings.item_prefix} onChange={(e) => set('item_prefix', e.target.value)} error={errors['settings.item_prefix']} />
                                     <Textarea className="sm:col-span-3" label="Invoice terms" value={data.settings.invoice_terms ?? ''} onChange={(e) => set('invoice_terms', e.target.value)} />
                                 </div>
+                            </Card>
+                        </>
+                    )}
+                    {pharmacy && (
+                        <>
+                            <Card title="Pharmacy & clinic">
+                                <div className="grid gap-4 sm:grid-cols-3">
+                                    <Input label="Currency decimals" type="number" value={data.settings.currency_decimals} onChange={(e) => set('currency_decimals', e.target.value)} error={errors['settings.currency_decimals']} />
+                                    <Input label="Timezone" value={data.settings.timezone} onChange={(e) => set('timezone', e.target.value)} error={errors['settings.timezone']} />
+                                    <Input label="Clinic slip prefix" value={data.settings.visit_prefix} onChange={(e) => set('visit_prefix', e.target.value)} error={errors['settings.visit_prefix']} />
+                                    <Input label="Expiry alert (days before)" type="number" value={data.settings.expiry_alert_days} onChange={(e) => set('expiry_alert_days', e.target.value)} error={errors['settings.expiry_alert_days']} />
+                                    <Input label="WhatsApp country code" value={data.settings.whatsapp_country_code} onChange={(e) => set('whatsapp_country_code', e.target.value)} error={errors['settings.whatsapp_country_code']} hint="92 for Pakistan" />
+                                    <Input label="Shop WhatsApp number" value={data.settings.shop_whatsapp ?? ''} onChange={(e) => set('shop_whatsapp', e.target.value)} />
+                                </div>
+                            </Card>
+                            <Card title="Clinic profit split">
+                                <div className="grid gap-4 sm:grid-cols-2">
+                                    <Input label="Doctor's share when a doctor sees the patient (%)" value={data.settings.doctor_share_percent} onChange={(e) => set('doctor_share_percent', e.target.value)} error={errors['settings.doctor_share_percent']} hint={`Shop gets ${100 - Number(data.settings.doctor_share_percent || 0)}%`} />
+                                    <Input label="Shop's share on counter / loose sales at clinic (%)" value={data.settings.counter_shop_percent} onChange={(e) => set('counter_shop_percent', e.target.value)} error={errors['settings.counter_shop_percent']} hint={`Clinic keeps ${100 - Number(data.settings.counter_shop_percent || 0)}%`} />
+                                </div>
+                                <p className="mt-3 text-xs text-slate-500">Changes apply to new slips only. Past slips keep the split they were saved with.</p>
+                            </Card>
+                            <Card title="Loose medicine sizes (quick buttons at the counter)">
+                                <div className="space-y-2">
+                                    {(data.settings.loose_sizes || []).map((z, i) => (
+                                        <div key={i} className="grid grid-cols-12 gap-2">
+                                            <input className="input col-span-5" value={z.label} placeholder="Label e.g. 10 ml" onChange={(e) => set('loose_sizes', data.settings.loose_sizes.map((x, k) => (k === i ? { ...x, label: e.target.value } : x)))} />
+                                            <input className="input col-span-3" value={z.qty} placeholder="Qty" onChange={(e) => set('loose_sizes', data.settings.loose_sizes.map((x, k) => (k === i ? { ...x, qty: e.target.value } : x)))} />
+                                            <select className="input col-span-3" value={z.unit} onChange={(e) => set('loose_sizes', data.settings.loose_sizes.map((x, k) => (k === i ? { ...x, unit: e.target.value } : x)))}>
+                                                {['ml', 'tab', 'g', 'drop', 'pill'].map((u) => <option key={u}>{u}</option>)}
+                                            </select>
+                                            <button type="button" className="col-span-1 text-sm text-slate-400 hover:text-rose-600" onClick={() => set('loose_sizes', data.settings.loose_sizes.filter((_, k) => k !== i))}>✕</button>
+                                        </div>
+                                    ))}
+                                </div>
+                                <button type="button" className="mt-3 text-xs font-semibold text-brand-600" onClick={() => set('loose_sizes', [...(data.settings.loose_sizes || []), { label: '', qty: '', unit: 'ml' }])}>+ Add size</button>
+                                {Object.keys(errors).some((k) => k.startsWith('settings.loose_sizes')) && <p className="mt-2 text-xs text-rose-600">Every size needs a label, quantity and unit.</p>}
                             </Card>
                         </>
                     )}

@@ -1,4 +1,4 @@
-import { useForm } from '@inertiajs/react';
+import { useForm, usePage } from '@inertiajs/react';
 import { Trash2 } from 'lucide-react';
 import AppLayout from '@/Layouts/AppLayout';
 import ProductPicker from '@/Components/ProductPicker';
@@ -7,15 +7,17 @@ import { qty, today, useCurrency } from '@/lib/format';
 
 export default function PurchaseForm({ suppliers, nextReference }) {
     const fmt = useCurrency();
+    const { tenant } = usePage().props;
+    const pharmacy = tenant?.business_type === 'pharmacy';
     const { data, setData, post, processing, errors } = useForm({
-        supplier_id: '', purchase_date: today(), status: 'received', items: [], discount: '', shipping: '', paid_amount: '', payment_method: 'bank', notes: '',
+        supplier_id: '', purchase_date: today(), status: 'received', items: [], discount: '', shipping: '', paid_amount: '', payment_method: pharmacy ? 'cash' : 'bank', notes: '',
     });
 
     const add = (p) => {
-        if (data.items.find((i) => i.product_id === p.id)) {
+        if (!pharmacy && data.items.find((i) => i.product_id === p.id)) {
             setData('items', data.items.map((i) => (i.product_id === p.id ? { ...i, quantity: Number(i.quantity) + 1 } : i)));
         } else {
-            setData('items', [...data.items, { product_id: p.id, name: p.name, sku: p.sku, stock: p.stock, quantity: 1, unit_cost: Number(p.cost_price) }]);
+            setData('items', [...data.items, { product_id: p.id, name: [p.name, p.potency].filter(Boolean).join(' '), sku: p.sku, stock: p.stock, quantity: 1, unit_cost: Number(p.cost_price), batch_no: '', mfg_date: '', exp_date: '' }]);
         }
     };
     const update = (idx, key, value) => setData('items', data.items.map((i, k) => (k === idx ? { ...i, [key]: value } : i)));
@@ -45,10 +47,18 @@ export default function PurchaseForm({ suppliers, nextReference }) {
                                 </thead>
                                 <tbody className="divide-y divide-slate-100">
                                     {data.items.map((i, idx) => (
-                                        <tr key={i.product_id}>
+                                        <tr key={idx}>
                                             <td className="td">
                                                 <div className="font-medium text-slate-800">{i.name}</div>
                                                 <div className="text-xs text-slate-500">{i.sku} · {qty(i.stock)} in stock</div>
+                                                {pharmacy && (
+                                                    <div className="mt-2 grid grid-cols-3 gap-1.5">
+                                                        <input className="input !py-1 text-xs" placeholder="Batch no." value={i.batch_no} onChange={(e) => update(idx, 'batch_no', e.target.value)} />
+                                                        <input className="input !py-1 text-xs" type="date" title="Manufacturing date" value={i.mfg_date} onChange={(e) => update(idx, 'mfg_date', e.target.value)} />
+                                                        <input className="input !py-1 text-xs" type="date" title="Expiry date" value={i.exp_date} onChange={(e) => update(idx, 'exp_date', e.target.value)} />
+                                                        <span className="col-span-3 text-[10px] text-slate-400">Batch · MFG date · EXP date</span>
+                                                    </div>
+                                                )}
                                             </td>
                                             <td className="td"><input className="input" type="number" step="0.01" min="0" value={i.quantity} onChange={(e) => update(idx, 'quantity', e.target.value)} /></td>
                                             <td className="td"><input className="input" type="number" step="0.01" min="0" value={i.unit_cost} onChange={(e) => update(idx, 'unit_cost', e.target.value)} /></td>
@@ -90,7 +100,9 @@ export default function PurchaseForm({ suppliers, nextReference }) {
                             <div className="flex justify-between border-t border-slate-100 pt-3 text-lg font-bold"><span>Total</span><span>{fmt(total)}</span></div>
                             <div className="grid grid-cols-2 gap-3">
                                 <Input label="Amount paid" type="number" step="0.01" value={data.paid_amount} onChange={(e) => setData('paid_amount', e.target.value)} />
-                                <Select label="Method" value={data.payment_method} onChange={(e) => setData('payment_method', e.target.value)} options={[{ value: 'bank', label: 'Bank / ACH' }, { value: 'check', label: 'Check' }, { value: 'card', label: 'Card' }, { value: 'cash', label: 'Cash' }]} />
+                                <Select label="Method" value={data.payment_method} onChange={(e) => setData('payment_method', e.target.value)} options={pharmacy
+                                    ? [{ value: 'cash', label: 'Cash' }, { value: 'bank', label: 'Bank' }, { value: 'mobile', label: 'JazzCash / Easypaisa' }, { value: 'check', label: 'Cheque' }]
+                                    : [{ value: 'bank', label: 'Bank / ACH' }, { value: 'check', label: 'Check' }, { value: 'card', label: 'Card' }, { value: 'cash', label: 'Cash' }]} />
                             </div>
                             <button type="button" className="text-xs font-semibold text-brand-600 hover:underline" onClick={() => setData('paid_amount', total.toFixed(2))}>Mark as fully paid</button>
                         </div>

@@ -37,7 +37,9 @@ class MarketPurchaseController extends Controller
 
         $purchase = DB::transaction(function () use ($data, $stock, $accounts) {
             $supplier = ! empty($data['supplier_id']) ? Supplier::find($data['supplier_id'])
-                : Supplier::firstOrCreate(['name' => $data['supplier_name'] ?: 'Local Market'], ['is_local' => true, 'company' => $data['supplier_name'] ?: 'Local Market']);
+                : (Supplier::where('is_local', true)->orderBy('id')->first() && empty($data['supplier_name'])
+                    ? Supplier::where('is_local', true)->orderBy('id')->first()
+                    : Supplier::firstOrCreate(['name' => ($data['supplier_name'] ?? null) ?: 'Local Market'], ['is_local' => true, 'company' => ($data['supplier_name'] ?? null) ?: 'Local Market']));
             $total = round($data['quantity'] * $data['unit_cost'], 2);
             $paid = ($data['paid'] ?? true) ? $total : 0;
             $purchase = Purchase::create([

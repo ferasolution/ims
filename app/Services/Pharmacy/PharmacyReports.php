@@ -254,7 +254,7 @@ class PharmacyReports
             $paid = (float) DoctorPayout::where('doctor_id', $d->id)->sum('amount');
             $month = (float) ClinicVisit::where('doctor_id', $d->id)->where('visit_date', '>=', now()->startOfMonth())->sum('doctor_share');
 
-            return ['id' => $d->id, 'name' => $d->name, 'qualification' => $d->qualification, 'phone' => $d->phone, 'fee' => $d->fee, 'share_percent' => $d->share_percent,
+            return ['id' => $d->id, 'name' => $d->name, 'qualification' => $d->qualification, 'phone' => $d->phone, 'fee' => $d->fee, 'share_percent' => $d->share_percent, 'user_id' => $d->user_id,
                 'is_active' => $d->is_active, 'earned' => round($earned, 2), 'paid' => round($paid, 2), 'payable' => round($earned - $paid, 2), 'this_month' => round($month, 2),
                 'visits' => ClinicVisit::where('doctor_id', $d->id)->count()];
         })->all();

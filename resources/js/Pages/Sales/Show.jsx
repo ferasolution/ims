@@ -1,5 +1,6 @@
 import { usePage } from '@inertiajs/react';
-import { Printer, Receipt as ReceiptIcon, Undo2, Wallet } from 'lucide-react';
+import { MessageCircle, Printer, Receipt as ReceiptIcon, Undo2, Wallet } from 'lucide-react';
+import { saleMessage, waLink } from '@/lib/whatsapp';
 import { useState } from 'react';
 import AppLayout from '@/Layouts/AppLayout';
 import PaymentModal from '@/Components/PaymentModal';
@@ -11,6 +12,7 @@ export default function SaleShow({ sale }) {
     const can = usePermissions();
     const { tenant } = usePage().props;
     const [pay, setPay] = useState(false);
+    const pharmacy = tenant?.business_type === 'pharmacy';
     const due = Math.max(0, Math.round((sale.grand_total - sale.paid_amount) * 100) / 100);
     const returnable = sale.items.some((i) => i.quantity - i.returned_quantity > 0);
 
@@ -22,6 +24,11 @@ export default function SaleShow({ sale }) {
                     back={route('sales.index')}
                     actions={
                         <>
+                            {pharmacy && (
+                                <a href={waLink(sale.customer?.phone, saleMessage(sale, tenant), tenant.settings?.whatsapp_country_code ?? '92')} target="_blank" rel="noreferrer">
+                                    <Button variant="success" icon={MessageCircle}>WhatsApp</Button>
+                                </a>
+                            )}
                             <Button variant="secondary" icon={Printer} onClick={() => window.print()}>Print invoice</Button>
                             <Button variant="secondary" icon={ReceiptIcon} href={route('sales.receipt', sale.id)}>Receipt</Button>
                             {can('sales.edit') && due > 0 && <Button variant="secondary" icon={Wallet} onClick={() => setPay(true)}>Record payment</Button>}
@@ -69,11 +76,12 @@ export default function SaleShow({ sale }) {
                             {sale.items.map((i) => (
                                 <tr key={i.id}>
                                     <td className="td">
-                                        <div className="font-medium">{i.product?.name}</div>
+                                        <div className="font-medium">{i.product?.name}{i.product?.potency ? ` ${i.product.potency}` : ''}{i.sale_mode === 'loose' && <span className="ml-1 rounded bg-sky-50 px-1 text-xs font-semibold text-sky-700">Loose</span>}</div>
+                                        {i.batch_info?.length > 0 && <div className="text-[11px] text-slate-400">Batch {i.batch_info.map((b) => b.batch_no).join(', ')}</div>}
                                         <div className="text-xs text-slate-500">{i.product?.sku}{i.returned_quantity > 0 && <span className="ml-2 font-semibold text-amber-600">{qty(i.returned_quantity)} returned</span>}</div>
                                     </td>
-                                    <td className="td text-right">{qty(i.quantity)}</td>
-                                    <td className="td text-right">{fmt(i.unit_price)}</td>
+                                    <td className="td text-right">{i.sale_mode === 'loose' ? `${qty(i.loose_qty)} ${i.loose_unit ?? ''}` : qty(i.quantity)}</td>
+                                    <td className="td text-right">{fmt(i.unit_price)}{i.sale_mode === 'loose' ? `/${i.loose_unit ?? ''}` : ''}</td>
                                     <td className="td text-right text-slate-500">{fmt(i.tax_amount)}</td>
                                     <td className="td text-right font-semibold">{fmt(i.subtotal)}</td>
                                 </tr>

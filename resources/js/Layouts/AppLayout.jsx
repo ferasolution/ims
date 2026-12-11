@@ -2,7 +2,8 @@ import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     LayoutDashboard, ScanBarcode, Receipt, FilePlus2, Undo2, ShoppingCart, Truck, Package, Tags, Boxes, History,
     ArrowLeftRight, SlidersHorizontal, Printer, Users, UserCog, ShieldCheck, Store, Settings, BarChart3, Menu, X,
-    Bell, LogOut, ChevronDown, UserCircle2, Building2, Gem, TrendingUp, Recycle, Lock,
+    Bell, LogOut, ChevronDown, UserCircle2, Building2, Gem, TrendingUp, Recycle, Lock, Stethoscope, CalendarClock, Landmark, Wallet,
+    Activity, HandCoins, ListChecks, ClipboardList, Pill,
 } from 'lucide-react';
 import { useState } from 'react';
 import Flash from '@/Components/Flash';
@@ -68,6 +69,50 @@ const JW_NAV = [
     ] },
 ];
 
+const PH_NAV = [
+    { items: [
+        { label: 'Dashboard', icon: LayoutDashboard, route: 'dashboard', perm: 'dashboard.view' },
+        { label: 'Shop Billing (POS)', icon: ScanBarcode, route: 'pos', perm: 'pos.view', badge: 'Sell' },
+        { label: 'Clinic Desk', icon: Stethoscope, route: 'ph.clinic.create', perm: 'clinic.create', badge: 'OPD' },
+    ] },
+    { title: 'Clinic', items: [
+        { label: 'Visits & Fee Slips', icon: ClipboardList, route: 'ph.clinic.index', perm: 'clinic.view', match: ['ph.clinic.index', 'ph.clinic.show'] },
+        { label: 'Doctors & Payouts', icon: HandCoins, route: 'ph.doctors.index', perm: 'clinic.edit' },
+    ] },
+    { title: 'Sales', items: [
+        { label: 'Sales & Bills', icon: Receipt, route: 'sales.index', perm: 'sales.view', match: ['sales.index', 'sales.show'] },
+        { label: 'Returns', icon: Undo2, route: 'returns.index', perm: 'returns.view', match: ['returns.*'] },
+        { label: 'Customers', icon: Users, route: 'customers.index', perm: 'customers.view', match: ['customers.*', 'ph.statement.customer'] },
+    ] },
+    { title: 'Purchasing', items: [
+        { label: 'Purchases', icon: ShoppingCart, route: 'purchases.index', perm: 'purchases.view', match: ['purchases.*'] },
+        { label: 'Reorder List', icon: ListChecks, route: 'ph.reorder.index', perm: 'purchases.view' },
+        { label: 'Suppliers', icon: Truck, route: 'suppliers.index', perm: 'suppliers.view', match: ['suppliers.*', 'ph.statement.supplier'] },
+    ] },
+    { title: 'Inventory', items: [
+        { label: 'Medicines', icon: Pill, route: 'products.index', perm: 'products.view', match: ['products.index', 'products.create', 'products.edit', 'products.show'] },
+        { label: 'Categories', icon: Tags, route: 'catalog.index', params: { type: 'categories' }, perm: 'products.view', match: ['catalog.*'] },
+        { label: 'Stock Levels', icon: Boxes, route: 'stock.index', perm: 'stock.view' },
+        { label: 'Batches & Expiry', icon: CalendarClock, route: 'ph.batches.index', perm: 'stock.view', alert: 'expiring' },
+        { label: 'Shop to Clinic', icon: ArrowLeftRight, route: 'transfers.index', perm: 'transfers.view', match: ['transfers.*'] },
+        { label: 'Adjustments', icon: SlidersHorizontal, route: 'adjustments.index', perm: 'adjustments.view', match: ['adjustments.*'] },
+        { label: 'Barcode Labels', icon: Printer, route: 'products.labels', perm: 'products.view' },
+    ] },
+    { title: 'Money', items: [
+        { label: 'Cash & Bank', icon: Landmark, route: 'ph.accounts.index', perm: 'accounts.view', match: ['ph.accounts.*'] },
+        { label: 'Expenses', icon: Wallet, route: 'ph.expenses.index', perm: 'expenses.view' },
+        { label: 'Owner & Partners', icon: HandCoins, route: 'ph.partners.index', perm: 'settings.view' },
+        { label: 'Reports', icon: BarChart3, route: 'ph.reports.index', perm: 'reports.view', match: ['ph.reports.*', 'reports.*'] },
+    ] },
+    { title: 'Administration', items: [
+        { label: 'Activity Log', icon: Activity, route: 'ph.activity.index', perm: 'activity.view' },
+        { label: 'Users', icon: UserCog, route: 'users.index', perm: 'users.view' },
+        { label: 'Roles & Permissions', icon: ShieldCheck, route: 'roles.index', perm: 'roles.view' },
+        { label: 'Branches', icon: Store, route: 'branches.index', perm: 'branches.view' },
+        { label: 'Settings', icon: Settings, route: 'settings.index', perm: 'settings.view' },
+    ] },
+];
+
 function isActive(item) {
     const names = item.match ?? [item.route];
     return names.some((n) => route().current(n));
@@ -79,7 +124,8 @@ export default function AppLayout({ title, children, wide = false }) {
     const [menu, setMenu] = useState(false);
     const can = (p) => auth?.permissions?.includes(p);
     const jewellery = tenant?.business_type === 'jewellery';
-    const nav = jewellery ? JW_NAV : NAV;
+    const pharmacy = tenant?.business_type === 'pharmacy';
+    const nav = jewellery ? JW_NAV : pharmacy ? PH_NAV : NAV;
 
     const sidebar = (
         <nav className="flex h-full flex-col">
@@ -125,6 +171,9 @@ export default function AppLayout({ title, children, wide = false }) {
                                         >
                                             <item.icon className={cx('h-4.5 w-4.5', active ? 'text-white' : 'text-slate-400 group-hover:text-white')} />
                                             <span className="flex-1">{item.label}</span>
+                                            {item.alert === 'expiring' && tenant?.expiring_count > 0 && (
+                                                <span className="rounded-md bg-rose-500/20 px-1.5 py-0.5 text-[10px] font-bold text-rose-300">{tenant.expiring_count}</span>
+                                            )}
                                             {item.badge && (
                                                 <span className="rounded-md bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300 uppercase">{item.badge}</span>
                                             )}
@@ -201,6 +250,11 @@ export default function AppLayout({ title, children, wide = false }) {
                             <span className="hidden rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700 ring-1 ring-amber-200 md:inline">
                                 Trial: {tenant.trial_days_left} days left
                             </span>
+                        )}
+                        {pharmacy && can('clinic.create') && (
+                            <Link href={route('ph.clinic.create')} className="hidden items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-sky-700 sm:inline-flex">
+                                <Stethoscope className="h-4 w-4" /> Clinic
+                            </Link>
                         )}
                         {can('pos.view') && (
                             <Link href={route(jewellery ? 'jw.pos' : 'pos')} className="hidden items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-emerald-700 sm:inline-flex">

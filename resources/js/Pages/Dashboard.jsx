@@ -1,5 +1,5 @@
 import { Link, usePage } from '@inertiajs/react';
-import { DollarSign, ShoppingBag, TrendingUp, Package, AlertTriangle, Wallet, Undo2, Truck } from 'lucide-react';
+import { DollarSign, ShoppingBag, TrendingUp, Package, AlertTriangle, Wallet, Undo2, Truck, Stethoscope, CalendarClock, Landmark, Receipt } from 'lucide-react';
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import AppLayout from '@/Layouts/AppLayout';
 import { Badge, Card, Empty, PageHeader, StatCard, StatusBadge } from '@/Components/ui';
@@ -7,7 +7,7 @@ import { dateTime, label, qty, useCurrency, usePermissions } from '@/lib/format'
 
 const COLORS = ['#4f46e5', '#10b981', '#f59e0b', '#0ea5e9', '#ec4899'];
 
-export default function Dashboard({ stats, chart, topProducts, lowStock, paymentMix, recent, branchCompare }) {
+export default function Dashboard({ stats, chart, topProducts, lowStock, paymentMix, recent, branchCompare, pharmacy = null }) {
     const fmt = useCurrency();
     const can = usePermissions();
     const { auth, tenant } = usePage().props;
@@ -21,9 +21,25 @@ export default function Dashboard({ stats, chart, topProducts, lowStock, payment
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 <StatCard label="Today's sales" value={fmt(stats.today_sales)} hint={`${stats.today_orders} orders today`} icon={DollarSign} tone="green" />
                 <StatCard label="Sales this month" value={fmt(stats.month_sales)} hint={`Returns ${fmt(stats.month_returns)}`} icon={ShoppingBag} tone="indigo" />
-                <StatCard label="Gross profit (month)" value={fmt(stats.month_profit)} hint="Revenue minus cost of goods" icon={TrendingUp} tone="violet" />
+                <StatCard label="Gross profit (month)" value={fmt(stats.month_profit)} hint={pharmacy ? 'Shop counter, revenue minus cost' : 'Revenue minus cost of goods'} icon={TrendingUp} tone="violet" />
                 <StatCard label="Stock value (cost)" value={fmt(stats.stock_value)} hint={`${stats.products} active products`} icon={Package} tone="sky" />
             </div>
+
+            {pharmacy && (
+                <>
+                    <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                        <Link href={route('ph.clinic.index')}><StatCard label="Clinic today" value={fmt(pharmacy.clinic_today?.total)} hint={`${pharmacy.clinic_today?.n ?? 0} slips · ${pharmacy.clinic_today?.consults ?? 0} consultations`} icon={Stethoscope} tone="sky" /></Link>
+                        <Link href={route('ph.reports.index', { type: 'combined' })}><StatCard label="Net profit (month)" value={fmt(pharmacy.month_net)} hint="Shop + clinic after all expenses" icon={TrendingUp} tone="green" /></Link>
+                        <Link href={route('ph.batches.index', { view: 'expired' })}><StatCard label="Expiry alerts" value={`${pharmacy.expired} expired · ${pharmacy.expiring} soon`} hint="Batches in stock" icon={CalendarClock} tone="rose" /></Link>
+                        <Link href={route('ph.expenses.index')}><StatCard label="Expenses (month)" value={fmt(pharmacy.expenses_month)} hint={`Doctor payable ${fmt(pharmacy.doctor_payable)} · Suppliers ${fmt(pharmacy.supplier_due)}`} icon={Receipt} tone="amber" /></Link>
+                    </div>
+                    <div className="mt-4 grid gap-4 sm:grid-cols-3">
+                        {pharmacy.accounts.map((a) => (
+                            <Link key={a.id} href={route('ph.accounts.show', a.id)}><StatCard label={a.name} value={fmt(a.balance)} hint={label(a.type)} icon={a.type === 'cash' ? Wallet : Landmark} tone="indigo" /></Link>
+                        ))}
+                    </div>
+                </>
+            )}
 
             <div className="mt-4 grid gap-4 sm:grid-cols-3">
                 <StatCard label="Purchases this month" value={fmt(stats.month_purchases)} icon={Truck} tone="amber" />

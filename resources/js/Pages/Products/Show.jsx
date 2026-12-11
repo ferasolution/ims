@@ -3,9 +3,9 @@ import AppLayout from '@/Layouts/AppLayout';
 import Barcode from '@/Components/Barcode';
 import { Badge, Button, Card, ConfirmDelete, PageHeader, Table } from '@/Components/ui';
 import { MovementType } from '@/Pages/Stock/Movements';
-import { dateTime, qty, useCurrency, usePermissions } from '@/lib/format';
+import { date, dateTime, qty, useCurrency, usePermissions } from '@/lib/format';
 
-export default function ProductShow({ product, stocks, movements, sold30 }) {
+export default function ProductShow({ product, stocks, movements, sold30, batches = null }) {
     const fmt = useCurrency();
     const can = usePermissions();
     const total = stocks.reduce((a, s) => a + Number(s.quantity), 0);
@@ -45,6 +45,9 @@ export default function ProductShow({ product, stocks, movements, sold30 }) {
                             ['Selling price', fmt(product.price)],
                             ['Sales tax', `${Number(product.tax_rate)}%`],
                             ['Margin', Number(product.price) ? `${(((product.price - product.cost_price) / product.price) * 100).toFixed(1)}%` : '-'],
+                            ...(product.potency || product.form ? [['Potency / form', [product.potency, product.form].filter(Boolean).join(' · ')]] : []),
+                            ...(product.manufacturer ? [['Manufacturer', product.manufacturer]] : []),
+                            ...(product.allow_loose ? [['Loose sale', `${fmt(product.loose_price)}/${product.loose_unit} · ${qty(product.pack_size)} ${product.loose_unit} per pack`]] : []),
                             ['Unit', product.unit?.name ?? '-'],
                             ['Alert quantity', qty(product.alert_quantity)],
                             ['Status', product.is_active ? <Badge color="green">Active</Badge> : <Badge>Inactive</Badge>],
@@ -82,6 +85,29 @@ export default function ProductShow({ product, stocks, movements, sold30 }) {
                             </tbody>
                         </Table>
                     </Card>
+
+                    {batches && (
+                        <Card title="Batches (first to expire is sold first)" padded={false}>
+                            <Table>
+                                <thead className="bg-slate-50/70"><tr><th className="th">Batch</th><th className="th">Branch</th><th className="th">Mfg</th><th className="th">Expiry</th><th className="th text-right">Qty</th></tr></thead>
+                                <tbody className="divide-y divide-slate-100">
+                                    {batches.map((b) => {
+                                        const dl = b.exp_date ? Math.round((new Date(`${String(b.exp_date).slice(0, 10)}T00:00:00`) - new Date(new Date().toDateString())) / 86400000) : null;
+                                        return (
+                                            <tr key={b.id}>
+                                                <td className="td font-mono text-xs">{b.batch_no}</td>
+                                                <td className="td">{b.branch?.name}</td>
+                                                <td className="td text-slate-500">{b.mfg_date ? date(b.mfg_date) : '-'}</td>
+                                                <td className="td">{b.exp_date ? <>{date(b.exp_date)} <Badge color={dl < 0 ? 'red' : dl <= 90 ? 'yellow' : 'green'}>{dl < 0 ? 'Expired' : `${dl}d`}</Badge></> : '-'}</td>
+                                                <td className="td text-right font-semibold">{qty(b.quantity)}</td>
+                                            </tr>
+                                        );
+                                    })}
+                                    {!batches.length && <tr><td colSpan={5} className="td text-slate-500">No batches in stock.</td></tr>}
+                                </tbody>
+                            </Table>
+                        </Card>
+                    )}
 
                     <Card title="Recent stock movements" padded={false}>
                         <Table>

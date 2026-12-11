@@ -1,17 +1,19 @@
 import { Link, useForm, usePage } from '@inertiajs/react';
-import { Plus, Pencil, Mail, Phone } from 'lucide-react';
+import { Plus, Pencil, Mail, Phone, BookOpen } from 'lucide-react';
 import { useState } from 'react';
 import AppLayout from '@/Layouts/AppLayout';
 import { Button, Card, ConfirmDelete, Empty, Input, Modal, PageHeader, Pagination, SearchBox, Table, Textarea } from '@/Components/ui';
 import { useCurrency, usePermissions } from '@/lib/format';
 
-const EMPTY = { name: '', company: '', email: '', phone: '', address: '', tax_number: '', notes: '' };
+const BASE = { name: '', company: '', email: '', phone: '', address: '', tax_number: '', notes: '' };
 
 export default function PartiesIndex({ type, parties, filters }) {
     const fmt = useCurrency();
     const can = usePermissions();
     const { tenant } = usePage().props;
     const jewellery = tenant?.business_type === 'jewellery';
+    const pharmacy = tenant?.business_type === 'pharmacy';
+    const EMPTY = pharmacy ? (type === 'customers' ? { ...BASE, code: '', discount_percent: '', age: '', gender: '' } : { ...BASE, is_local: false }) : BASE;
     const [editing, setEditing] = useState(null);
     const form = useForm(EMPTY);
     const singular = type === 'suppliers' ? 'supplier' : 'customer';
@@ -19,7 +21,7 @@ export default function PartiesIndex({ type, parties, filters }) {
 
     const open = (p) => {
         form.clearErrors();
-        form.setData(p ? Object.fromEntries(Object.keys(EMPTY).map((k) => [k, p[k] ?? ''])) : EMPTY);
+        form.setData(p ? Object.fromEntries(Object.keys(EMPTY).map((k) => [k, k === 'is_local' ? !!p[k] : (p[k] ?? '')])) : EMPTY);
         setEditing(p ?? {});
     };
     const save = (e) => {
@@ -55,12 +57,21 @@ export default function PartiesIndex({ type, parties, filters }) {
                             {parties.data.map((p) => (
                                 <tr key={p.id} className="hover:bg-slate-50/60">
                                     <td className="td">
-                                        {jewellery && type === 'customers' ? (
+                                        {pharmacy ? (
+                                            <Link href={route(type === 'customers' ? 'ph.statement.customer' : 'ph.statement.supplier', p.id)} className="font-medium text-brand-600 hover:underline">{p.company || p.name}</Link>
+                                        ) : jewellery && type === 'customers' ? (
                                             <Link href={route('jw.ledger.show', p.id)} className="font-medium text-brand-600 hover:underline">{p.company || p.name}</Link>
                                         ) : (
                                             <div className="font-medium text-slate-800">{p.company || p.name}</div>
                                         )}
                                         {p.company && <div className="text-xs text-slate-500">{p.name}</div>}
+                                        {pharmacy && (
+                                            <div className="mt-0.5 flex gap-1 text-xs">
+                                                {p.code && <span className="rounded bg-slate-100 px-1.5 font-mono">{p.code}</span>}
+                                                {Number(p.discount_percent) > 0 && <span className="rounded bg-emerald-50 px-1.5 font-semibold text-emerald-700">{Number(p.discount_percent)}% off</span>}
+                                                {p.is_local && <span className="rounded bg-amber-50 px-1.5 font-semibold text-amber-700">Local market</span>}
+                                            </div>
+                                        )}
                                     </td>
                                     <td className="td text-xs text-slate-600">
                                         {p.email && <div className="flex items-center gap-1"><Mail className="h-3 w-3" />{p.email}</div>}
@@ -70,7 +81,8 @@ export default function PartiesIndex({ type, parties, filters }) {
                                     <td className="td text-right">{p.orders_count}</td>
                                     <td className="td text-right">{fmt(p.orders_total)}</td>
                                     <td className={`td text-right font-semibold ${p.balance_due > 0 ? 'text-rose-600' : p.balance_due < 0 ? 'text-emerald-600' : 'text-slate-400'}`}>{p.balance_due < 0 ? `${fmt(-p.balance_due)} credit` : fmt(p.balance_due)}</td>
-                                    <td className="td text-right">
+                                    <td className="td text-right whitespace-nowrap">
+                                        {pharmacy && <Button variant="ghost" size="sm" icon={BookOpen} href={route(type === 'customers' ? 'ph.statement.customer' : 'ph.statement.supplier', p.id)}>Ledger</Button>}
                                         {can(`${type}.edit`) && <Button variant="ghost" size="sm" icon={Pencil} onClick={() => open(p)}>Edit</Button>}
                                         {can(`${type}.delete`) && <ConfirmDelete url={route(`${type}.destroy`, p.id)} message="Past transactions keep their history." />}
                                     </td>
@@ -91,7 +103,21 @@ export default function PartiesIndex({ type, parties, filters }) {
                     <Input label="Email" type="email" value={form.data.email} onChange={(e) => form.setData('email', e.target.value)} error={form.errors.email} />
                     <Input label="Phone" value={form.data.phone} onChange={(e) => form.setData('phone', e.target.value)} error={form.errors.phone} />
                     <Input label="Address" value={form.data.address} onChange={(e) => form.setData('address', e.target.value)} error={form.errors.address} />
-                    <Input label="Tax ID / EIN" value={form.data.tax_number} onChange={(e) => form.setData('tax_number', e.target.value)} error={form.errors.tax_number} />
+                    <Input label={pharmacy ? 'NTN / CNIC' : 'Tax ID / EIN'} value={form.data.tax_number} onChange={(e) => form.setData('tax_number', e.target.value)} error={form.errors.tax_number} />
+                    {pharmacy && type === 'customers' && (
+                        <>
+                            <Input label="Customer code" value={form.data.code ?? ''} onChange={(e) => form.setData('code', e.target.value)} error={form.errors.code} hint="Leave empty to auto-generate" />
+                            <Input label="Discount %" value={form.data.discount_percent ?? ''} onChange={(e) => form.setData('discount_percent', e.target.value)} error={form.errors.discount_percent} hint="Applied automatically at the counter" />
+                            <Input label="Age" value={form.data.age ?? ''} onChange={(e) => form.setData('age', e.target.value)} error={form.errors.age} />
+                            <div>
+                                <label className="label">Gender</label>
+                                <select className="input" value={form.data.gender ?? ''} onChange={(e) => form.setData('gender', e.target.value)}><option value="">-</option><option value="male">Male</option><option value="female">Female</option><option value="other">Other</option></select>
+                            </div>
+                        </>
+                    )}
+                    {pharmacy && type === 'suppliers' && (
+                        <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={!!form.data.is_local} onChange={(e) => form.setData('is_local', e.target.checked)} /> Local market supplier (for market purchases)</label>
+                    )}
                     <Textarea className="sm:col-span-2" label="Notes" value={form.data.notes} onChange={(e) => form.setData('notes', e.target.value)} />
                     <div className="flex justify-end gap-2 sm:col-span-2">
                         <Button variant="secondary" onClick={() => setEditing(null)}>Cancel</Button>

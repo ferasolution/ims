@@ -4,7 +4,8 @@ import { money, qty, dateTime, label } from '@/lib/format';
 /** 80mm thermal-style receipt. */
 export default function Receipt({ sale, tenant }) {
     const sym = tenant?.settings?.currency_symbol ?? '$';
-    const m = (v) => money(v, sym);
+    const m = (v) => money(v, sym, Number(tenant?.settings?.currency_decimals ?? 2));
+    const pharmacy = tenant?.business_type === 'pharmacy';
     return (
         <div className="receipt mx-auto w-[300px] bg-white p-4 font-mono text-[12px] leading-snug text-slate-900">
             <div className="text-center">
@@ -22,10 +23,10 @@ export default function Receipt({ sale, tenant }) {
             <div className="my-2 border-t border-dashed border-slate-400" />
             {sale.items.map((it) => (
                 <div key={it.id} className="mb-1">
-                    <div>{it.product?.name}</div>
+                    <div>{it.product?.name}{it.product?.potency ? ` ${it.product.potency}` : ''}{it.batch_info?.[0]?.batch_no && pharmacy ? <span className="text-[10px] text-slate-500"> B:{it.batch_info[0].batch_no}</span> : null}</div>
                     <div className="flex justify-between pl-2 text-slate-700">
                         <span>
-                            {qty(it.quantity)} x {m(it.unit_price)}
+                            {it.sale_mode === 'loose' ? `${qty(it.loose_qty)} ${it.loose_unit || ''}` : qty(it.quantity)} x {m(it.unit_price)}
                             {Number(it.tax_rate) > 0 ? ' T' : ''}
                         </span>
                         <span>{m(it.subtotal)}</span>
@@ -35,7 +36,7 @@ export default function Receipt({ sale, tenant }) {
             <div className="my-2 border-t border-dashed border-slate-400" />
             <div className="flex justify-between"><span>Subtotal</span><span>{m(sale.subtotal)}</span></div>
             {Number(sale.discount) > 0 && <div className="flex justify-between"><span>Discount</span><span>-{m(sale.discount)}</span></div>}
-            <div className="flex justify-between"><span>Sales tax</span><span>{m(sale.tax_total)}</span></div>
+            {(!pharmacy || Number(sale.tax_total) > 0) && <div className="flex justify-between"><span>Sales tax</span><span>{m(sale.tax_total)}</span></div>}
             <div className="mt-1 flex justify-between text-[15px] font-bold"><span>TOTAL</span><span>{m(sale.grand_total)}</span></div>
             <div className="my-2 border-t border-dashed border-slate-400" />
             <div className="flex justify-between"><span>Paid ({label(sale.payment_method)})</span><span>{m(Number(sale.paid_amount) + Number(sale.change_amount || 0))}</span></div>
