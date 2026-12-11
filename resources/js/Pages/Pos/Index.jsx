@@ -30,6 +30,9 @@ export default function Pos({ categories, customers, products: initial, pharmacy
     const [cart, setCart] = useState([]);
     const [customerId, setCustomerId] = useState('');
     const [discount, setDiscount] = useState('');
+    const [discType, setDiscType] = useState('amount'); // amount (Rs) or percent (%)
+    const [autoFilled, setAutoFilled] = useState(false);
+    const resetDiscount = () => { setDiscount(''); setDiscType('amount'); setAutoFilled(false); };
     const [payOpen, setPayOpen] = useState(false);
     const [method, setMethod] = useState('cash');
     const [tendered, setTendered] = useState('');
@@ -45,7 +48,17 @@ export default function Pos({ categories, customers, products: initial, pharmacy
     const [marketBusy, setMarketBusy] = useState(false);
     const sym = tenant.settings?.currency_symbol ?? '$';
     const customer = customers.find((c) => String(c.id) === String(customerId));
-    const autoPct = pharmacy && customer && Number(customer.discount_percent) > 0 && discount === '' ? Number(customer.discount_percent) : 0;
+    const pickCustomer = (id) => {
+        setCustomerId(id);
+        const c = customers.find((x) => String(x.id) === String(id));
+        if (c && Number(c.discount_percent) > 0) {
+            setDiscType('percent');
+            setDiscount(String(Number(c.discount_percent)));
+            setAutoFilled(true);
+        } else if (autoFilled) {
+            resetDiscount();
+        }
+    };
     const searchRef = useRef(null);
     const first = useRef(true);
 
@@ -156,9 +169,10 @@ export default function Pos({ categories, customers, products: initial, pharmacy
             subtotal += line;
             tax += round2((line * i.tax_rate) / 100);
         });
-        const disc = Math.min(autoPct ? round2((subtotal * autoPct) / 100) : Number(discount) || 0, subtotal + tax);
+        const raw = discType === 'percent' ? (subtotal * Math.min(Number(discount) || 0, 100)) / 100 : Number(discount) || 0;
+        const disc = Math.min(round2(raw), subtotal + tax);
         return { subtotal: round2(subtotal), tax: round2(tax), discount: round2(disc), total: round2(subtotal + tax - disc), items: cart.reduce((a, i) => a + (i.mode === 'loose' ? 1 : i.quantity), 0) };
-    }, [cart, discount, autoPct]);
+    }, [cart, discount, discType]);
 
     const lookupCode = async (code) => {
         const { data } = await axios.get(route('pos.lookup'), { params: { q: code, exact: 1 } });
@@ -217,7 +231,7 @@ export default function Pos({ categories, customers, products: initial, pharmacy
             setReceipt(data.sale);
             setPayOpen(false);
             setCart([]);
-            setDiscount('');
+            resetDiscount();
             setCustomerId('');
             const fresh = await axios.get(route('pos.lookup'), { params: { q: term, category } });
             setProducts(fresh.data.products);
@@ -330,7 +344,7 @@ export default function Pos({ categories, customers, products: initial, pharmacy
                     <div className="border-b border-slate-100 p-4">
                         <div className="flex items-center gap-2">
                             <User className="h-4 w-4 text-slate-400" />
-                            <select className="input" value={customerId} onChange={(e) => setCustomerId(e.target.value)}>
+                            <select className="input" value={customerId} onChange={(e) => pickCustomer(e.target.value)}>
                                 <option value="">Walk-in customer</option>
                                 {customers.map((c) => (
                                     <option key={c.id} value={c.id}>
@@ -387,22 +401,36 @@ export default function Pos({ categories, customers, products: initial, pharmacy
                             <div className="flex justify-between text-slate-600"><span>Items</span><span>{qty(totals.items)}</span></div>
                             <div className="flex justify-between text-slate-600"><span>Subtotal</span><span>{fmt(totals.subtotal)}</span></div>
                             <div className="flex justify-between text-slate-600"><span>Sales tax</span><span>{fmt(totals.tax)}</span></div>
-                            <div className="flex items-center justify-between text-slate-600">
-                                <span className="flex items-center gap-1"><Percent className="h-3.5 w-3.5" /> Discount ({sym}){autoPct > 0 && <span className="rounded bg-emerald-50 px-1 text-xs font-semibold text-emerald-700">{autoPct}% customer</span>}</span>
-                                <input
-                                    className="w-24 rounded-md border border-slate-300 px-2 py-1 text-right text-sm"
-                                    value={autoPct ? String(totals.discount) : discount}
-                                    placeholder="0.00"
-                                    onChange={(e) => setDiscount(e.target.value.replace(/[^0-9.]/g, ''))}
-                                />
+                            <div className="flex items-center justify-between gap-2 text-slate-600">
+                                <span className="flex items-center gap-1"><Percent className="h-3.5 w-3.5" /> Discount{autoFilled && <span className="rounded bg-emerald-50 px-1 text-xs font-semibold text-emerald-700">customer</span>}</span>
+                                <div className="flex items-center gap-1.5">
+                                    <div className="flex rounded-md bg-slate-100 p-0.5 text-xs font-bold">
+                                        {[['amount', sym], ['percent', '%']].map(([k, l]) => (
+                                            <button key={k} type="button" onClick={() => { if (discType !== k) { setDiscType(k); setDiscount(''); setAutoFilled(false); } }}
+                                                className={cx('min-w-8 rounded px-2 py-1', discType === k ? 'bg-white text-brand-700 shadow-xs' : 'text-slate-500 hover:text-slate-700')}>{l}</button>
+                                        ))}
+                                    </div>
+                                    <div className="relative">
+                                        <input
+                                            className="w-24 rounded-md border border-slate-300 py-1 pr-6 pl-2 text-right text-sm"
+                                            value={discount}
+                                            placeholder="0"
+                                            onChange={(e) => { setAutoFilled(false); setDiscount(e.target.value.replace(/[^0-9.]/g, '')); }}
+                                        />
+                                        <span className="pointer-events-none absolute top-1.5 right-2 text-xs text-slate-400">{discType === 'percent' ? '%' : sym}</span>
+                                    </div>
+                                </div>
                             </div>
+                            {discType === 'percent' && totals.discount > 0 && (
+                                <div className="-mt-1 text-right text-xs text-emerald-700">{Number(discount)}% off = {fmt(totals.discount)}</div>
+                            )}
                             <div className="flex justify-between border-t border-slate-200 pt-2 text-xl font-bold text-slate-900">
                                 <span>Total</span>
                                 <span>{fmt(totals.total)}</span>
                             </div>
                         </div>
                         <div className="mt-3 grid grid-cols-3 gap-2">
-                            <Button variant="secondary" onClick={() => { setCart([]); setDiscount(''); }} disabled={!cart.length}>
+                            <Button variant="secondary" onClick={() => { setCart([]); resetDiscount(); }} disabled={!cart.length}>
                                 Clear
                             </Button>
                             <Button variant="success" size="lg" className="col-span-2" onClick={openPay} disabled={!cart.length}>

@@ -44,6 +44,7 @@ export default function ClinicDesk({ branch, doctors, myDoctorId, customers, pro
         complaint: '', doctor_notes: '', prescription: '', advice: '', follow_up_date: '',
         items: [], discount: '', payment_method: 'cash',
     });
+    const [discType, setDiscType] = useState('amount');
     const doctor = mode === 'counter' ? null : doctors.find((d) => String(d.id) === String(data.doctor_id));
 
     const matches = useMemo(() => {
@@ -72,7 +73,9 @@ export default function ClinicDesk({ branch, doctors, myDoctorId, customers, pro
     const lineTotal = (i) => (i.mode === 'loose' ? Number(i.loose_qty || 0) : Number(i.quantity || 0)) * Number(i.unit_price || 0);
     const meds = data.items.reduce((a, i) => a + lineTotal(i), 0);
     const fee = doctor ? Number(data.fee || 0) : 0;
-    const total = Math.max(0, fee + meds - Number(data.discount || 0));
+    const discInput = Number(data.discount || 0);
+    const discAmount = Math.min(fee + meds, discType === 'percent' ? Math.round(((fee + meds) * Math.min(discInput, 100)) / 100 * 100) / 100 : discInput);
+    const total = Math.max(0, fee + meds - discAmount);
 
     const submit = (e) => {
         e.preventDefault();
@@ -80,10 +83,10 @@ export default function ClinicDesk({ branch, doctors, myDoctorId, customers, pro
             transform((d) => ({ customer_id: d.customer_id, patient_name: d.patient_name, patient_phone: d.patient_phone, patient_age: d.patient_age, patient_gender: d.patient_gender, doctor_id: d.doctor_id, fee: d.fee }));
             post(route('ph.clinic.token'));
         } else if (mode === 'checkout') {
-            transform((d) => d);
+            transform((d) => ({ ...d, discount: discAmount }));
             post(route('ph.clinic.complete', visit.id));
         } else {
-            transform((d) => ({ ...d, doctor_id: '', fee: 0 }));
+            transform((d) => ({ ...d, doctor_id: '', fee: 0, discount: discAmount }));
             post(route('ph.clinic.store'));
         }
     };
@@ -142,7 +145,18 @@ export default function ClinicDesk({ branch, doctors, myDoctorId, customers, pro
             <div className="space-y-2 text-sm">
                 {doctor && <div className="flex justify-between"><span className="text-slate-600">Consultation fee</span><span>{fmt(fee)}</span></div>}
                 <div className="flex justify-between"><span className="text-slate-600">Medicine</span><span>{fmt(meds)}</span></div>
-                <div className="flex items-center justify-between"><span className="text-slate-600">Discount</span><input className="w-24 rounded-md border border-slate-300 px-2 py-1 text-right text-sm" value={data.discount} placeholder="0" onChange={(e) => setData('discount', e.target.value.replace(/[^0-9.]/g, ''))} /></div>
+                <div className="flex items-center justify-between gap-2">
+                    <span className="text-slate-600">Discount</span>
+                    <div className="flex items-center gap-1.5">
+                        <div className="flex rounded-md bg-slate-100 p-0.5 text-xs font-bold">
+                            {[['amount', 'Rs'], ['percent', '%']].map(([k, l]) => (
+                                <button key={k} type="button" onClick={() => { if (discType !== k) { setDiscType(k); setData('discount', ''); } }} className={cx('min-w-8 rounded px-2 py-1', discType === k ? 'bg-white text-sky-700 shadow-xs' : 'text-slate-500')}>{l}</button>
+                            ))}
+                        </div>
+                        <input className="w-20 rounded-md border border-slate-300 px-2 py-1 text-right text-sm" value={data.discount} placeholder="0" onChange={(e) => setData('discount', e.target.value.replace(/[^0-9.]/g, ''))} />
+                    </div>
+                </div>
+                {discType === 'percent' && discAmount > 0 && <div className="-mt-1 text-right text-xs text-emerald-700">{discInput}% off = {fmt(discAmount)}</div>}
                 <div className="flex justify-between border-t border-slate-100 pt-2 text-2xl font-bold"><span>Total</span><span>{fmt(total)}</span></div>
             </div>
             <div className="mt-4 grid grid-cols-2 gap-2">
