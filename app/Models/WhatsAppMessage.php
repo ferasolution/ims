@@ -16,6 +16,11 @@ class WhatsAppMessage extends Model
 
     protected $casts = ['params' => 'array'];
 
+    public function user(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
     public function source(): MorphTo
     {
         return $this->morphTo();
