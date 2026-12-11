@@ -61,16 +61,6 @@ export default function FeeSlip({ visit }) {
                 <div className="my-3 border-t border-dashed border-slate-400" />
                 <div className="text-center text-xs">{tenant.settings.receipt_footer}</div>
             </div>
-            {can('clinic.edit') && (
-                <div className="no-print mx-auto mt-4 max-w-md rounded-xl bg-white p-4 text-sm shadow-xs ring-1 ring-slate-200">
-                    <div className="mb-2 text-xs font-semibold text-slate-500 uppercase">Split (internal, not printed)</div>
-                    {visit.doctor_share > 0 && <div className="flex justify-between"><span>{visit.doctor?.name} ({visit.doctor_percent}%)</span><span className="font-semibold">{fmt(visit.doctor_share)}</span></div>}
-                    <div className="flex justify-between"><span>Shop</span><span className="font-semibold">{fmt(visit.shop_share)}</span></div>
-                    {visit.clinic_share > 0 && <div className="flex justify-between"><span>Clinic</span><span className="font-semibold">{fmt(visit.clinic_share)}</span></div>}
-                    <div className="flex justify-between text-slate-500"><span>Medicine cost</span><span>{fmt(visit.medicine_cost)}</span></div>
-                    <div className="mt-1"><Badge color={visit.type === 'consultation' ? 'blue' : 'gray'}>{visit.type}</Badge> <span className="text-xs text-slate-500">by {visit.user?.name}</span></div>
-                </div>
-            )}
         </AppLayout>
     );
 }

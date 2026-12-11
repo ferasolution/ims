@@ -10,12 +10,10 @@ export default function ClinicIndex({ visits, totals, today, filters, doctors })
     return (
         <AppLayout title="Clinic visits">
             <PageHeader title="Visits & fee slips" subtitle={`Today: ${today.n} visits · ${fmt(today.total)} collected`} actions={can('clinic.create') && <Button icon={Stethoscope} href={route('ph.clinic.create')}>New visit</Button>} />
-            <div className="mb-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+            <div className="mb-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 <StatCard label="Visits" value={totals.n} tone="sky" />
                 <StatCard label="Fees" value={fmt(totals.fees)} hint={`Medicine ${fmt(totals.meds)}`} tone="indigo" />
                 <StatCard label="Collected" value={fmt(totals.total)} tone="green" />
-                <StatCard label="Doctors' share" value={fmt(totals.doctor)} tone="violet" />
-                <StatCard label="Shop / clinic share" value={fmt(totals.shop)} hint={`Clinic ${fmt(totals.clinic)}`} tone="amber" />
             </div>
             <Card padded={false}>
                 <div className="grid gap-3 border-b border-slate-100 p-4 md:grid-cols-6">
@@ -27,7 +25,7 @@ export default function ClinicIndex({ visits, totals, today, filters, doctors })
                 </div>
                 {visits.data.length ? (
                     <Table>
-                        <thead className="bg-slate-50/70"><tr><th className="th">Slip</th><th className="th">Date</th><th className="th">Patient</th><th className="th">Doctor</th><th className="th text-right">Fee</th><th className="th text-right">Medicine</th><th className="th text-right">Total</th><th className="th text-right">Doctor</th><th className="th text-right">Shop</th></tr></thead>
+                        <thead className="bg-slate-50/70"><tr><th className="th">Slip</th><th className="th">Date</th><th className="th">Patient</th><th className="th">Doctor</th><th className="th text-right">Fee</th><th className="th text-right">Medicine</th><th className="th text-right">Total</th></tr></thead>
                         <tbody className="divide-y divide-slate-100">
                             {visits.data.map((v) => (
                                 <tr key={v.id} className="hover:bg-slate-50/60">
@@ -38,8 +36,6 @@ export default function ClinicIndex({ visits, totals, today, filters, doctors })
                                     <td className="td text-right">{fmt(v.fee)}</td>
                                     <td className="td text-right">{fmt(v.medicine_total)}</td>
                                     <td className="td text-right font-semibold">{fmt(v.total)}</td>
-                                    <td className="td text-right text-violet-700">{v.doctor_share > 0 ? fmt(v.doctor_share) : '-'}</td>
-                                    <td className="td text-right">{fmt(v.shop_share)}</td>
                                 </tr>
                             ))}
                         </tbody>

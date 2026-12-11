@@ -36,7 +36,8 @@ class ReportController extends Controller
         $data = match ($type) {
             'combined' => $reports->combined($from, $to),
             'shop' => $reports->shop($from, $to),
-            'clinic' => $reports->clinic($from, $to),
+            'clinic' => $reports->clinic($from, $to) + ['slips' => ClinicVisit::with('doctor:id,name')->whereBetween('visit_date', [$from, $to])->orderBy('visit_date')
+                ->get(['id', 'visit_no', 'token_no', 'visit_date', 'patient_name', 'doctor_id', 'doctor_percent', 'type', 'total', 'medicine_cost', 'doctor_share', 'shop_share', 'clinic_share'])],
             'growth' => $reports->growth(),
             'daybook' => $this->daybook(Carbon::parse($request->query('date', now()->toDateString()))),
             'customers' => $reports->customerAging(),

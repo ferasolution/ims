@@ -122,6 +122,34 @@ export default function PharmacyReports({ type, types, data, filters }) {
                                 </Table>
                             </Card>
                         </div>
+                        <Card title="Share split, slip by slip" padded={false}>
+                            <Table>
+                                <thead className="bg-slate-50/70"><tr><th className="th">Slip</th><th className="th">Date</th><th className="th">Patient</th><th className="th">Doctor</th><th className="th text-right">Total</th><th className="th text-right">Doctor share</th><th className="th text-right">Shop share</th><th className="th text-right">Clinic share</th></tr></thead>
+                                <tbody className="divide-y divide-slate-100">
+                                    {(data.slips ?? []).map((v) => (
+                                        <tr key={v.id}>
+                                            <td className="td"><Link href={route('ph.clinic.show', v.id)} className="font-semibold text-brand-600 hover:underline">{v.visit_no}</Link></td>
+                                            <td className="td text-slate-600">{dateTime(v.visit_date)}</td>
+                                            <td className="td">{v.patient_name}</td>
+                                            <td className="td">{v.doctor ? <>{v.doctor.name} <span className="text-xs text-slate-400">({Number(v.doctor_percent)}%)</span></> : <Badge>Counter</Badge>}</td>
+                                            <td className="td text-right font-semibold">{fmt(v.total)}</td>
+                                            <td className="td text-right text-violet-700">{Number(v.doctor_share) > 0 ? fmt(v.doctor_share) : '-'}</td>
+                                            <td className="td text-right">{fmt(v.shop_share)}</td>
+                                            <td className="td text-right">{Number(v.clinic_share) > 0 ? fmt(v.clinic_share) : '-'}</td>
+                                        </tr>
+                                    ))}
+                                    {!(data.slips ?? []).length && <tr><td colSpan={8} className="td text-slate-500">No slips in this period.</td></tr>}
+                                </tbody>
+                                {(data.slips ?? []).length > 0 && (
+                                    <tfoot className="bg-slate-50 font-bold">
+                                        <tr>
+                                            <td className="td" colSpan={4}>Total ({data.slips.length} slips)</td>
+                                            {['total', 'doctor_share', 'shop_share', 'clinic_share'].map((k) => <td key={k} className="td text-right">{fmt(data.slips.reduce((a, v) => a + Number(v[k]), 0))}</td>)}
+                                        </tr>
+                                    </tfoot>
+                                )}
+                            </Table>
+                        </Card>
                     </>
                 )}
 
