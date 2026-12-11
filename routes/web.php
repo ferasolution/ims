@@ -93,6 +93,11 @@ Route::middleware(['auth', 'tenant'])
             Route::get('/clinic', [$P.'ClinicController', 'index'])->name('clinic.index')->middleware('can:clinic.view');
             Route::get('/clinic/desk', [$P.'ClinicController', 'create'])->name('clinic.create')->middleware('can:clinic.create');
             Route::post('/clinic', [$P.'ClinicController', 'store'])->name('clinic.store')->middleware('can:clinic.create');
+            Route::post('/clinic/token', [$P.'ClinicController', 'token'])->name('clinic.token')->middleware('can:clinic.create');
+            Route::get('/clinic/{visit}/checkout', [$P.'ClinicController', 'checkout'])->name('clinic.checkout')->middleware('can:clinic.create');
+            Route::post('/clinic/{visit}/complete', [$P.'ClinicController', 'complete'])->name('clinic.complete')->middleware('can:clinic.create');
+            Route::post('/clinic/{visit}/cancel', [$P.'ClinicController', 'cancel'])->name('clinic.cancel')->middleware('can:clinic.create');
+            Route::post('/clinic/{visit}/sent', [$P.'ClinicController', 'sent'])->name('clinic.sent')->middleware('can:clinic.view');
             Route::get('/clinic/{visit}', [$P.'ClinicController', 'show'])->name('clinic.show')->middleware('can:clinic.view');
 
             Route::get('/doctors', [$P.'DoctorController', 'index'])->name('doctors.index')->middleware('can:clinic.edit');

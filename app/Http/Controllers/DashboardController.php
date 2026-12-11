@@ -100,7 +100,7 @@ class DashboardController extends Controller
         $pharmacy = null;
         if ($this->tenant()->isPharmacy()) {
             $days = (int) $this->setting('expiry_alert_days', 90);
-            $visits = \App\Models\ClinicVisit::whereDate('visit_date', now()->toDateString())
+            $visits = \App\Models\ClinicVisit::completed()->whereDate('visit_date', now()->toDateString())
                 ->selectRaw("COUNT(*) as n, SUM(CASE WHEN type='consultation' THEN 1 ELSE 0 END) as consults, COALESCE(SUM(fee),0) as fees, COALESCE(SUM(total),0) as total, COALESCE(SUM(doctor_share),0) as doctor")->first();
             $pharmacy = [
                 'clinic_today' => $visits,

@@ -1,23 +1,50 @@
-import { useForm } from '@inertiajs/react';
-import { Stethoscope, Search, Trash2, User, Pill, Printer } from 'lucide-react';
+import { Link, useForm } from '@inertiajs/react';
+import { Stethoscope, Search, Trash2, User, Pill, Printer, Ticket, ShoppingBasket, Clock, ClipboardCheck, CalendarPlus } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import AppLayout from '@/Layouts/AppLayout';
 import { Badge, Button, Card, Input, PageHeader, Select, Textarea, cx } from '@/Components/ui';
 import { qty, useCurrency } from '@/lib/format';
 
 const fullName = (p) => [p.name, p.potency].filter(Boolean).join(' ');
+const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const plusDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return iso(d); };
+const since = (t) => { const m = Math.max(0, Math.round((Date.now() - new Date(t).getTime()) / 60000)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)}h ${m % 60}m`; };
 
-export default function ClinicDesk({ branch, doctors, myDoctorId, customers, products, settings }) {
+function Queue({ waiting, current }) {
+    return (
+        <Card title={<span className="flex items-center gap-2"><Clock className="h-4 w-4" /> Waiting for checkout ({waiting.length})</span>} padded={false}>
+            {waiting.length ? (
+                <ul className="max-h-[22rem] divide-y divide-slate-100 overflow-y-auto">
+                    {waiting.map((w) => (
+                        <li key={w.id} className={cx('flex items-center gap-3 px-4 py-2.5', current === w.id && 'bg-sky-50')}>
+                            <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-slate-900 text-lg font-extrabold text-white">{w.token_no}</div>
+                            <div className="min-w-0 flex-1">
+                                <div className="truncate text-sm font-semibold text-slate-800">{w.patient_name}</div>
+                                <div className="truncate text-xs text-slate-500">{w.doctor?.name} · {since(w.visit_date)} ago</div>
+                            </div>
+                            {current !== w.id && <Link href={route('ph.clinic.checkout', w.id)} className="rounded-lg bg-sky-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-sky-700">Checkout</Link>}
+                        </li>
+                    ))}
+                </ul>
+            ) : <p className="px-5 py-4 text-sm text-slate-500">No patient waiting.</p>}
+        </Card>
+    );
+}
+
+export default function ClinicDesk({ branch, doctors, myDoctorId, customers, products, settings, waiting = [], visit = null }) {
     const fmt = useCurrency();
+    const checkout = !!visit;
+    const [mode, setMode] = useState(checkout ? 'checkout' : doctors.length ? 'token' : 'counter');
     const [term, setTerm] = useState('');
     const [custTerm, setCustTerm] = useState('');
-    const firstDoc = myDoctorId ?? doctors[0]?.id ?? '';
-    const { data, setData, post, processing, errors } = useForm({
+    const firstDoc = visit?.doctor_id ?? myDoctorId ?? doctors[0]?.id ?? '';
+    const { data, setData, post, processing, errors, transform } = useForm({
         customer_id: '', patient_name: '', patient_phone: '', patient_age: '', patient_gender: '',
-        doctor_id: firstDoc ? String(firstDoc) : '', fee: doctors.find((d) => d.id === firstDoc)?.fee ?? 0,
-        complaint: '', prescription: '', items: [], discount: '', payment_method: 'cash',
+        doctor_id: firstDoc ? String(firstDoc) : '', fee: visit ? visit.fee : (doctors.find((d) => d.id === firstDoc)?.fee ?? 0),
+        complaint: '', doctor_notes: '', prescription: '', advice: '', follow_up_date: '',
+        items: [], discount: '', payment_method: 'cash',
     });
-    const doctor = doctors.find((d) => String(d.id) === String(data.doctor_id));
+    const doctor = mode === 'counter' ? null : doctors.find((d) => String(d.id) === String(data.doctor_id));
 
     const matches = useMemo(() => {
         const t = term.trim().toLowerCase();
@@ -46,72 +73,88 @@ export default function ClinicDesk({ branch, doctors, myDoctorId, customers, pro
     const meds = data.items.reduce((a, i) => a + lineTotal(i), 0);
     const fee = doctor ? Number(data.fee || 0) : 0;
     const total = Math.max(0, fee + meds - Number(data.discount || 0));
-    const docPct = doctor ? (doctor.share_percent ?? settings.doctor_share_percent) : 0;
-    const shopPct = doctor ? 100 - docPct : Number(settings.counter_shop_percent);
 
     const submit = (e) => {
         e.preventDefault();
-        post(route('ph.clinic.store'), {
-            transform: undefined,
-        });
+        if (mode === 'token') {
+            transform((d) => ({ customer_id: d.customer_id, patient_name: d.patient_name, patient_phone: d.patient_phone, patient_age: d.patient_age, patient_gender: d.patient_gender, doctor_id: d.doctor_id, fee: d.fee }));
+            post(route('ph.clinic.token'));
+        } else if (mode === 'checkout') {
+            transform((d) => d);
+            post(route('ph.clinic.complete', visit.id));
+        } else {
+            transform((d) => ({ ...d, doctor_id: '', fee: 0 }));
+            post(route('ph.clinic.store'));
+        }
     };
 
-    return (
-        <AppLayout title="Clinic desk">
-            <PageHeader title="Clinic desk" subtitle={`${branch.name} · new patient visit or counter sale of loose medicine`} />
-            <form onSubmit={submit} className="grid gap-6 xl:grid-cols-3">
-                <div className="space-y-6 xl:col-span-2">
-                    <Card title={<span className="flex items-center gap-2"><User className="h-4 w-4" /> Patient</span>}>
-                        {customer ? (
-                            <div className="flex items-center justify-between rounded-xl bg-sky-50 px-4 py-3">
-                                <div>
-                                    <div className="font-semibold text-slate-800">{customer.name} <span className="text-xs text-slate-500">{customer.code}</span></div>
-                                    <div className="text-sm text-slate-600">{customer.phone} {customer.age ? `· ${customer.age} yrs` : ''}</div>
-                                </div>
-                                <Button variant="ghost" size="sm" onClick={() => setData('customer_id', '')}>Change</Button>
+    const patientCard = checkout ? (
+        <Card title={<span className="flex items-center gap-2"><User className="h-4 w-4" /> Patient</span>}>
+            <div className="flex flex-wrap items-center gap-4 rounded-xl bg-sky-50 px-4 py-3">
+                <div className="grid h-14 w-14 place-items-center rounded-xl bg-slate-900 text-2xl font-extrabold text-white">{visit.token_no}</div>
+                <div className="flex-1">
+                    <div className="text-lg font-semibold text-slate-800">{visit.patient_name} {visit.customer?.code && <span className="text-xs text-slate-500">{visit.customer.code}</span>}</div>
+                    <div className="text-sm text-slate-600">{[visit.patient_phone, visit.patient_age && `${visit.patient_age} yrs`, visit.patient_gender].filter(Boolean).join(' · ')}</div>
+                </div>
+                <div className="text-right text-sm"><div className="text-xs text-slate-500">Seen by</div><div className="font-semibold">{visit.doctor?.name}</div></div>
+            </div>
+        </Card>
+    ) : (
+        <Card title={<span className="flex items-center gap-2"><User className="h-4 w-4" /> Patient{mode === 'counter' && <span className="text-xs font-normal text-slate-400">(optional)</span>}</span>}>
+            {customer ? (
+                <div className="flex items-center justify-between rounded-xl bg-sky-50 px-4 py-3">
+                    <div>
+                        <div className="font-semibold text-slate-800">{customer.name} <span className="text-xs text-slate-500">{customer.code}</span></div>
+                        <div className="text-sm text-slate-600">{customer.phone} {customer.age ? `· ${customer.age} yrs` : ''} {customer.gender ? `· ${customer.gender}` : ''}</div>
+                    </div>
+                    <Button variant="ghost" size="sm" onClick={() => setData('customer_id', '')}>Change</Button>
+                </div>
+            ) : (
+                <>
+                    <div className="relative mb-4">
+                        <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-slate-400" />
+                        <input className="input pl-9" placeholder="Find returning patient by name, mobile or code" value={custTerm} onChange={(e) => setCustTerm(e.target.value)} />
+                        {custMatches.length > 0 && (
+                            <div className="absolute z-20 mt-1 w-full overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg">
+                                {custMatches.map((c) => (
+                                    <button type="button" key={c.id} onClick={() => { setData((f) => ({ ...f, customer_id: String(c.id), patient_age: c.age ?? '', patient_gender: c.gender ?? '' })); setCustTerm(''); }} className="flex w-full justify-between px-4 py-2 text-left text-sm hover:bg-slate-50">
+                                        <span>{c.name} <span className="text-xs text-slate-400">{c.code}</span></span><span className="text-slate-500">{c.phone}</span>
+                                    </button>
+                                ))}
                             </div>
-                        ) : (
-                            <>
-                                <div className="relative mb-4">
-                                    <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-slate-400" />
-                                    <input className="input pl-9" placeholder="Find returning patient by name, mobile or code" value={custTerm} onChange={(e) => setCustTerm(e.target.value)} />
-                                    {custMatches.length > 0 && (
-                                        <div className="absolute z-20 mt-1 w-full overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg">
-                                            {custMatches.map((c) => (
-                                                <button type="button" key={c.id} onClick={() => { setData('customer_id', String(c.id)); setCustTerm(''); }} className="flex w-full justify-between px-4 py-2 text-left text-sm hover:bg-slate-50">
-                                                    <span>{c.name} <span className="text-xs text-slate-400">{c.code}</span></span><span className="text-slate-500">{c.phone}</span>
-                                                </button>
-                                            ))}
-                                        </div>
-                                    )}
-                                </div>
-                                <div className="grid gap-4 sm:grid-cols-4">
-                                    <Input className="sm:col-span-2" label="New patient name" value={data.patient_name} onChange={(e) => setData('patient_name', e.target.value)} error={errors.patient_name} />
-                                    <Input label="Mobile (saves patient)" value={data.patient_phone} onChange={(e) => setData('patient_phone', e.target.value)} />
-                                    <div className="grid grid-cols-2 gap-2">
-                                        <Input label="Age" value={data.patient_age} onChange={(e) => setData('patient_age', e.target.value.replace(/\D/g, ''))} />
-                                        <Select label="Gender" value={data.patient_gender} onChange={(e) => setData('patient_gender', e.target.value)} placeholder="-" options={[{ value: 'male', label: 'M' }, { value: 'female', label: 'F' }]} />
-                                    </div>
-                                </div>
-                            </>
                         )}
-                    </Card>
-
-                    <Card title={<span className="flex items-center gap-2"><Stethoscope className="h-4 w-4" /> Doctor & consultation</span>}>
-                        <div className="grid gap-4 sm:grid-cols-3">
-                            <Select label="Seen by" value={data.doctor_id} onChange={(e) => { const d = doctors.find((x) => String(x.id) === e.target.value); setData((f) => ({ ...f, doctor_id: e.target.value, fee: d?.fee ?? 0 })); }}
-                                options={[...doctors.map((d) => ({ value: String(d.id), label: `${d.name} (${d.qualification ?? ''})` })), { value: '', label: 'No doctor (counter / loose sale)' }]} />
-                            <Input label="Consultation fee" value={doctor ? data.fee : 0} disabled={!doctor} onChange={(e) => setData('fee', e.target.value.replace(/[^0-9.]/g, ''))} error={errors.fee} />
-                            <div className="flex items-end"><Badge color={doctor ? 'blue' : 'gray'}>{doctor ? 'Consultation' : 'Counter sale'}</Badge></div>
-                            {doctor && (
-                                <>
-                                    <Textarea className="sm:col-span-3" label="Complaint / symptoms" value={data.complaint} onChange={(e) => setData('complaint', e.target.value)} />
-                                    <Textarea className="sm:col-span-3" label="Prescription & advice (printed on the slip)" value={data.prescription} onChange={(e) => setData('prescription', e.target.value)} />
-                                </>
-                            )}
+                    </div>
+                    <div className="grid gap-4 sm:grid-cols-4">
+                        <Input className="sm:col-span-2" label="Patient name" value={data.patient_name} onChange={(e) => setData('patient_name', e.target.value)} error={errors.patient_name} />
+                        <Input label="Mobile (for WhatsApp)" value={data.patient_phone} onChange={(e) => setData('patient_phone', e.target.value)} />
+                        <div className="grid grid-cols-2 gap-2">
+                            <Input label="Age" value={data.patient_age} onChange={(e) => setData('patient_age', e.target.value.replace(/\D/g, ''))} />
+                            <Select label="Gender" value={data.patient_gender} onChange={(e) => setData('patient_gender', e.target.value)} placeholder="-" options={[{ value: 'male', label: 'Male' }, { value: 'female', label: 'Female' }]} />
                         </div>
-                    </Card>
+                    </div>
+                </>
+            )}
+        </Card>
+    );
 
+    const bill = (
+        <Card title="Bill">
+            <div className="space-y-2 text-sm">
+                {doctor && <div className="flex justify-between"><span className="text-slate-600">Consultation fee</span><span>{fmt(fee)}</span></div>}
+                <div className="flex justify-between"><span className="text-slate-600">Medicine</span><span>{fmt(meds)}</span></div>
+                <div className="flex items-center justify-between"><span className="text-slate-600">Discount</span><input className="w-24 rounded-md border border-slate-300 px-2 py-1 text-right text-sm" value={data.discount} placeholder="0" onChange={(e) => setData('discount', e.target.value.replace(/[^0-9.]/g, ''))} /></div>
+                <div className="flex justify-between border-t border-slate-100 pt-2 text-2xl font-bold"><span>Total</span><span>{fmt(total)}</span></div>
+            </div>
+            <div className="mt-4 grid grid-cols-2 gap-2">
+                {[['cash', 'Cash'], ['mobile', 'JazzCash / Easypaisa'], ['card', 'Card'], ['bank', 'Bank']].map(([k, l]) => (
+                    <button type="button" key={k} onClick={() => setData('payment_method', k)} className={cx('rounded-lg border-2 px-2 py-2 text-xs font-semibold', data.payment_method === k ? 'border-sky-600 bg-sky-50 text-sky-800' : 'border-slate-200 text-slate-600')}>{l}</button>
+                ))}
+            </div>
+            {(errors.paid_amount || errors.visit) && <p className="mt-2 text-sm text-rose-600">{errors.paid_amount || errors.visit}</p>}
+        </Card>
+    );
+
+    const medicine = (
                     <Card title={<span className="flex items-center gap-2"><Pill className="h-4 w-4" /> Medicine (from clinic stock)</span>}>
                         <div className="relative">
                             <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-slate-400" />
@@ -171,39 +214,81 @@ export default function ClinicDesk({ branch, doctors, myDoctorId, customers, pro
                             })}
                         </div>
                     </Card>
+    );
+
+    return (
+        <AppLayout title={checkout ? `Checkout token ${visit.token_no}` : 'Clinic desk'}>
+            <PageHeader
+                title={checkout ? `Checkout · Token #${visit.token_no}` : 'Clinic desk'}
+                subtitle={checkout ? 'Doctor notes, prescription, medicines and the full bill when the patient leaves.' : `${branch.name} · issue a token when the patient arrives, bill at checkout`}
+                back={checkout ? route('ph.clinic.create') : undefined}
+            />
+            {!checkout && (
+                <div className="mb-5 inline-flex gap-1 rounded-xl bg-slate-100 p-1">
+                    {[['token', Ticket, 'New patient (token)'], ['counter', ShoppingBasket, 'Counter sale (no doctor)']].map(([k, I, l]) => (
+                        <button type="button" key={k} onClick={() => setMode(k)} className={cx('flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold', mode === k ? 'bg-white shadow-xs' : 'text-slate-600')}><I className="h-4 w-4" />{l}</button>
+                    ))}
+                </div>
+            )}
+            <form onSubmit={submit} className="grid gap-6 xl:grid-cols-3">
+                <div className="space-y-6 xl:col-span-2">
+                    {patientCard}
+
+                    {mode === 'token' && (
+                        <Card title={<span className="flex items-center gap-2"><Stethoscope className="h-4 w-4" /> Doctor</span>}>
+                            <div className="grid gap-4 sm:grid-cols-3">
+                                <Select className="sm:col-span-2" label="Send to" value={data.doctor_id} error={errors.doctor_id} onChange={(e) => { const d = doctors.find((x) => String(x.id) === e.target.value); setData((f) => ({ ...f, doctor_id: e.target.value, fee: d?.fee ?? 0 })); }}
+                                    options={doctors.map((d) => ({ value: String(d.id), label: `${d.name}${d.qualification ? ` (${d.qualification})` : ''}` }))} />
+                                <Input label="Consultation fee" value={data.fee} onChange={(e) => setData('fee', e.target.value.replace(/[^0-9.]/g, ''))} error={errors.fee} hint="Collected at checkout" />
+                            </div>
+                        </Card>
+                    )}
+
+                    {mode === 'checkout' && (
+                        <Card title={<span className="flex items-center gap-2"><ClipboardCheck className="h-4 w-4" /> Doctor's notes & prescription</span>}>
+                            <div className="grid gap-4 sm:grid-cols-2">
+                                <Textarea label="Symptoms / complaint" value={data.complaint} onChange={(e) => setData('complaint', e.target.value)} />
+                                <Textarea label="Doctor's notes" value={data.doctor_notes} onChange={(e) => setData('doctor_notes', e.target.value)} />
+                                <Textarea label="Prescription & how to take" value={data.prescription} onChange={(e) => setData('prescription', e.target.value)} placeholder="e.g. 4 drops in water, 3 times a day" />
+                                <Textarea label="Medicines to take / buy later" value={data.advice} onChange={(e) => setData('advice', e.target.value)} placeholder="e.g. After 10 days start Calc Phos 6X" />
+                            </div>
+                            <div className="mt-4 grid gap-4 sm:grid-cols-3">
+                                <Input label="Consultation fee" value={data.fee} onChange={(e) => setData('fee', e.target.value.replace(/[^0-9.]/g, ''))} error={errors.fee} />
+                                <div className="sm:col-span-2">
+                                    <Input label="Next check-up (WhatsApp reminder)" type="date" value={data.follow_up_date} onChange={(e) => setData('follow_up_date', e.target.value)} error={errors.follow_up_date} />
+                                    <div className="mt-2 flex flex-wrap gap-1.5">
+                                        {[[3, '3 days'], [7, '1 week'], [15, '15 days'], [30, '1 month']].map(([n, l]) => (
+                                            <button type="button" key={n} onClick={() => setData('follow_up_date', plusDays(n))} className={cx('rounded-full px-3 py-1 text-xs font-semibold', data.follow_up_date === plusDays(n) ? 'bg-sky-600 text-white' : 'bg-sky-50 text-sky-700')}><CalendarPlus className="mr-1 inline h-3 w-3" />{l}</button>
+                                        ))}
+                                        {data.follow_up_date && <button type="button" onClick={() => setData('follow_up_date', '')} className="px-2 text-xs text-slate-400">clear</button>}
+                                    </div>
+                                </div>
+                            </div>
+                        </Card>
+                    )}
+
+                    {mode !== 'token' && medicine}
                 </div>
 
                 <div>
                     <div className="sticky top-20 space-y-6">
-                        <Card title="Bill">
-                            <div className="space-y-2 text-sm">
-                                <div className="flex justify-between"><span className="text-slate-600">Consultation fee</span><span>{fmt(fee)}</span></div>
-                                <div className="flex justify-between"><span className="text-slate-600">Medicine</span><span>{fmt(meds)}</span></div>
-                                <div className="flex items-center justify-between"><span className="text-slate-600">Discount</span><input className="w-24 rounded-md border border-slate-300 px-2 py-1 text-right text-sm" value={data.discount} placeholder="0" onChange={(e) => setData('discount', e.target.value.replace(/[^0-9.]/g, ''))} /></div>
-                                <div className="flex justify-between border-t border-slate-100 pt-2 text-2xl font-bold"><span>Total</span><span>{fmt(total)}</span></div>
-                            </div>
-                            <div className="mt-4 rounded-xl bg-slate-50 p-3 text-xs">
-                                <div className="mb-1 font-semibold text-slate-600 uppercase">Auto split</div>
-                                {doctor ? (
-                                    <>
-                                        <div className="flex justify-between"><span>{doctor.name} ({docPct}%)</span><span className="font-semibold">{fmt((total * docPct) / 100)}</span></div>
-                                        <div className="flex justify-between"><span>Shop ({shopPct}%)</span><span className="font-semibold">{fmt((total * shopPct) / 100)}</span></div>
-                                    </>
-                                ) : (
-                                    <>
-                                        <div className="flex justify-between"><span>Shop ({shopPct}%)</span><span className="font-semibold">{fmt((total * shopPct) / 100)}</span></div>
-                                        <div className="flex justify-between"><span>Clinic ({100 - shopPct}%)</span><span className="font-semibold">{fmt((total * (100 - shopPct)) / 100)}</span></div>
-                                    </>
-                                )}
-                            </div>
-                            <div className="mt-4 grid grid-cols-2 gap-2">
-                                {[['cash', 'Cash'], ['mobile', 'JazzCash / Easypaisa'], ['card', 'Card'], ['bank', 'Bank']].map(([k, l]) => (
-                                    <button type="button" key={k} onClick={() => setData('payment_method', k)} className={cx('rounded-lg border-2 px-2 py-2 text-xs font-semibold', data.payment_method === k ? 'border-sky-600 bg-sky-50 text-sky-800' : 'border-slate-200 text-slate-600')}>{l}</button>
-                                ))}
-                            </div>
-                            {errors.paid_amount && <p className="mt-2 text-sm text-rose-600">{errors.paid_amount}</p>}
-                        </Card>
-                        <Button type="submit" size="lg" className="w-full" icon={Printer} loading={processing} disabled={!doctor && !data.items.length}>Save & print slip</Button>
+                        {mode === 'token' ? (
+                            <>
+                                <Card>
+                                    <p className="text-sm text-slate-600">The token slip prints the patient's details, the doctor's name and a big token number. Fee and medicine are billed at checkout.</p>
+                                    <Button type="submit" size="lg" className="mt-4 w-full" icon={Ticket} loading={processing} disabled={!data.doctor_id || (!data.customer_id && !data.patient_name.trim())}>Issue token & print</Button>
+                                </Card>
+                                <Queue waiting={waiting} />
+                            </>
+                        ) : (
+                            <>
+                                {bill}
+                                <Button type="submit" size="lg" className="w-full" icon={Printer} loading={processing} disabled={mode === 'counter' && !data.items.length}>
+                                    {checkout ? 'Save bill & print' : 'Save & print bill'}
+                                </Button>
+                                {checkout && <Queue waiting={waiting} current={visit.id} />}
+                            </>
+                        )}
                     </div>
                 </div>
             </form>

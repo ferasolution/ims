@@ -36,7 +36,7 @@ class ReportController extends Controller
         $data = match ($type) {
             'combined' => $reports->combined($from, $to),
             'shop' => $reports->shop($from, $to),
-            'clinic' => $reports->clinic($from, $to) + ['slips' => ClinicVisit::with('doctor:id,name')->whereBetween('visit_date', [$from, $to])->orderBy('visit_date')
+            'clinic' => $reports->clinic($from, $to) + ['slips' => ClinicVisit::completed()->with('doctor:id,name')->whereBetween('visit_date', [$from, $to])->orderBy('visit_date')
                 ->get(['id', 'visit_no', 'token_no', 'visit_date', 'patient_name', 'doctor_id', 'doctor_percent', 'type', 'total', 'medicine_cost', 'doctor_share', 'shop_share', 'clinic_share'])],
             'growth' => $reports->growth(),
             'daybook' => $this->daybook(Carbon::parse($request->query('date', now()->toDateString()))),
@@ -68,7 +68,7 @@ class ReportController extends Controller
             'date' => $day->toDateString(),
             'accounts' => $accounts,
             'sales' => Sale::with('customer:id,name')->whereBetween('sale_date', [$from, $to])->where('channel', '!=', 'clinic')->orderBy('sale_date')->get(['id', 'invoice_no', 'customer_id', 'sale_date', 'grand_total', 'paid_amount', 'payment_method', 'branch_id']),
-            'visits' => ClinicVisit::with('doctor:id,name')->whereBetween('visit_date', [$from, $to])->orderBy('visit_date')->get(['id', 'visit_no', 'token_no', 'patient_name', 'doctor_id', 'type', 'fee', 'medicine_total', 'total', 'doctor_share', 'shop_share', 'clinic_share']),
+            'visits' => ClinicVisit::completed()->with('doctor:id,name')->whereBetween('visit_date', [$from, $to])->orderBy('visit_date')->get(['id', 'visit_no', 'token_no', 'patient_name', 'doctor_id', 'type', 'fee', 'medicine_total', 'total', 'doctor_share', 'shop_share', 'clinic_share']),
             'purchases' => Purchase::with('supplier:id,name,company')->where('purchase_date', $day->toDateString())->get(['id', 'reference', 'supplier_id', 'grand_total', 'paid_amount', 'is_market']),
             'expenses' => Expense::where('expense_date', $day->toDateString())->get(['id', 'category', 'amount', 'description']),
             'entries' => AccountEntry::with('account:id,name')->whereBetween('entry_date', [$from, $to])->orderBy('entry_date')->get(),

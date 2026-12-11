@@ -13,10 +13,16 @@ class ClinicVisit extends Model
     protected $guarded = [];
 
     protected $casts = [
-        'visit_date' => 'datetime',
+        'visit_date' => 'datetime', 'completed_at' => 'datetime', 'reminder_sent_at' => 'datetime', 'rx_sent_at' => 'datetime',
+        'follow_up_date' => 'date:Y-m-d',
         'fee' => 'float', 'medicine_total' => 'float', 'discount' => 'float', 'total' => 'float', 'paid_amount' => 'float',
         'doctor_percent' => 'float', 'doctor_share' => 'float', 'shop_share' => 'float', 'clinic_share' => 'float', 'medicine_cost' => 'float',
     ];
+
+    public function scopeCompleted($q)
+    {
+        return $q->where('clinic_visits.status', 'completed');
+    }
 
     public function doctor(): BelongsTo
     {

@@ -85,6 +85,9 @@ class HandleInertiaRequests extends Middleware
             'business_type' => $tenant->business_type,
             'expiring_count' => $tenant->isPharmacy() ? \App\Models\ProductBatch::where('quantity', '>', 0)->whereNotNull('exp_date')
                 ->where('exp_date', '<=', now()->addDays((int) $tenant->setting('expiry_alert_days', 90))->toDateString())->count() : 0,
+            'clinic_waiting' => $tenant->isPharmacy() && \App\Services\Pharmacy\ClinicService::hasWorkflow() ? \App\Models\ClinicVisit::where('status', 'waiting')->count() : 0,
+            'followups_due' => $tenant->isPharmacy() && \App\Services\Pharmacy\ClinicService::hasWorkflow() ? \App\Models\ClinicVisit::completed()->whereNull('reminder_sent_at')
+                ->whereBetween('follow_up_date', [now()->subDays(7)->toDateString(), now()->addDay()->toDateString()])->count() : 0,
             'branch_kind' => $tenancy->branch()?->kind,
             'rates' => $jewellery ? \App\Support\Jewellery\RateSheet::fromRate(\App\Models\MetalRate::current(), $tenant->allSettings()) : null,
         ];

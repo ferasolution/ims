@@ -73,10 +73,10 @@ const PH_NAV = [
     { items: [
         { label: 'Dashboard', icon: LayoutDashboard, route: 'dashboard', perm: 'dashboard.view' },
         { label: 'Shop Billing (POS)', icon: ScanBarcode, route: 'pos', perm: 'pos.view', badge: 'Sell' },
-        { label: 'Clinic Desk', icon: Stethoscope, route: 'ph.clinic.create', perm: 'clinic.create', badge: 'OPD' },
+        { label: 'Clinic Desk', icon: Stethoscope, route: 'ph.clinic.create', perm: 'clinic.create', badge: 'OPD', match: ['ph.clinic.create', 'ph.clinic.checkout'] },
     ] },
     { title: 'Clinic', items: [
-        { label: 'Visits & Fee Slips', icon: ClipboardList, route: 'ph.clinic.index', perm: 'clinic.view', match: ['ph.clinic.index', 'ph.clinic.show'] },
+        { label: 'Visits & Follow-ups', icon: ClipboardList, route: 'ph.clinic.index', perm: 'clinic.view', match: ['ph.clinic.index', 'ph.clinic.show'], alert: 'clinic' },
         { label: 'Doctors & Payouts', icon: HandCoins, route: 'ph.doctors.index', perm: 'clinic.edit' },
     ] },
     { title: 'Sales', items: [
@@ -171,6 +171,12 @@ export default function AppLayout({ title, children, wide = false }) {
                                         >
                                             <item.icon className={cx('h-4.5 w-4.5', active ? 'text-white' : 'text-slate-400 group-hover:text-white')} />
                                             <span className="flex-1">{item.label}</span>
+                                            {item.alert === 'clinic' && tenant?.clinic_waiting > 0 && (
+                                                <span className="rounded-md bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-300" title="Patients waiting for checkout">{tenant.clinic_waiting}</span>
+                                            )}
+                                            {item.alert === 'clinic' && tenant?.followups_due > 0 && (
+                                                <span className="rounded-md bg-sky-500/20 px-1.5 py-0.5 text-[10px] font-bold text-sky-300" title="Follow-up reminders to send">{tenant.followups_due}</span>
+                                            )}
                                             {item.alert === 'expiring' && tenant?.expiring_count > 0 && (
                                                 <span className="rounded-md bg-rose-500/20 px-1.5 py-0.5 text-[10px] font-bold text-rose-300">{tenant.expiring_count}</span>
                                             )}

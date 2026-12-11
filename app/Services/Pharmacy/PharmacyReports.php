@@ -99,7 +99,7 @@ class PharmacyReports
 
     public function clinic(Carbon $from, Carbon $to): array
     {
-        $v = ClinicVisit::whereBetween('visit_date', [$from, $to])->selectRaw("COUNT(*) as n,
+        $v = ClinicVisit::completed()->whereBetween('visit_date', [$from, $to])->selectRaw("COUNT(*) as n,
             SUM(CASE WHEN type = 'consultation' THEN 1 ELSE 0 END) as consults, COALESCE(SUM(fee),0) as fees, COALESCE(SUM(medicine_total),0) as meds,
             COALESCE(SUM(discount),0) as discount, COALESCE(SUM(total),0) as total, COALESCE(SUM(doctor_share),0) as doctor,
             COALESCE(SUM(shop_share),0) as shop, COALESCE(SUM(clinic_share),0) as clinic, COALESCE(SUM(medicine_cost),0) as cost")->first();
@@ -109,7 +109,7 @@ class PharmacyReports
         $recurringTotal = array_sum(array_column($recurring, 'amount'));
         $net = (float) $v->clinic - $expenses - $recurringTotal;
 
-        $byDoctor = ClinicVisit::with('doctor:id,name')->whereBetween('visit_date', [$from, $to])->whereNotNull('doctor_id')
+        $byDoctor = ClinicVisit::completed()->with('doctor:id,name')->whereBetween('visit_date', [$from, $to])->whereNotNull('doctor_id')
             ->groupBy('doctor_id')->selectRaw('doctor_id, COUNT(*) as n, SUM(total) as total, SUM(doctor_share) as share')->get()
             ->map(fn ($r) => ['doctor' => $r->doctor?->name, 'visits' => (int) $r->n, 'total' => (float) $r->total, 'share' => (float) $r->share]);
 
@@ -256,7 +256,7 @@ class PharmacyReports
 
             return ['id' => $d->id, 'name' => $d->name, 'qualification' => $d->qualification, 'phone' => $d->phone, 'fee' => $d->fee, 'share_percent' => $d->share_percent, 'user_id' => $d->user_id,
                 'is_active' => $d->is_active, 'earned' => round($earned, 2), 'paid' => round($paid, 2), 'payable' => round($earned - $paid, 2), 'this_month' => round($month, 2),
-                'visits' => ClinicVisit::where('doctor_id', $d->id)->count()];
+                'visits' => ClinicVisit::completed()->where('doctor_id', $d->id)->count()];
         })->all();
     }
 }

@@ -135,6 +135,66 @@ class PharmacyTest extends TestCase
         $this->assertNotNull($v->customer_id);
     }
 
+    public function test_token_then_checkout_with_notes_and_follow_up(): void
+    {
+        $this->as();
+        $this->tenantScope();
+        $doctor = Doctor::where('name', 'Dr. Sana Iqbal')->first();
+        $clinicId = \App\Models\Branch::where('kind', 'clinic')->value('id');
+        $product = Product::where('allow_loose', true)->whereHas('stocks', fn ($q) => $q->where('branch_id', $clinicId)->where('quantity', '>', 1))->firstOrFail();
+        $cashBefore = Account::where('type', 'cash')->first()->balance();
+        app(Tenancy::class)->set(null);
+
+        // Step 1: token at reception, nothing billed
+        $this->post($this->s.'/pharmacy/clinic/token', [
+            'patient_name' => 'Token Patient', 'patient_phone' => '0300-7777777', 'patient_age' => 34, 'patient_gender' => 'female', 'doctor_id' => $doctor->id,
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->tenantScope();
+        $v = ClinicVisit::latest('id')->first();
+        $this->assertSame('waiting', $v->status);
+        $this->assertEquals(0, $v->total);
+        $this->assertEqualsWithDelta($cashBefore, Account::where('type', 'cash')->first()->balance(), 0.01);
+        app(Tenancy::class)->set(null);
+
+        $this->get($this->s.'/pharmacy/clinic/'.$v->id)->assertOk();
+        $this->get($this->s.'/pharmacy/clinic/'.$v->id.'/checkout')->assertOk();
+        $this->get($this->s.'/pharmacy/clinic')->assertOk();
+
+        // Step 2: checkout with notes, medicine and next check-up
+        $this->post($this->s.'/pharmacy/clinic/'.$v->id.'/complete', [
+            'fee' => 500, 'complaint' => 'Headache', 'doctor_notes' => 'Better rest', 'prescription' => '4 drops 3 times', 'advice' => 'Kali Phos 6X after 10 days',
+            'follow_up_date' => now()->addDays(7)->toDateString(),
+            'items' => [['product_id' => $product->id, 'mode' => 'loose', 'loose_qty' => 10, 'unit_price' => $product->loose_price]],
+            'payment_method' => 'cash',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->tenantScope();
+        $v->refresh();
+        $total = 500 + 10 * $product->loose_price;
+        $this->assertSame('completed', $v->status);
+        $this->assertEquals($total, $v->total);
+        $this->assertEqualsWithDelta($total * 0.6, $v->doctor_share, 0.01);
+        $this->assertSame('Kali Phos 6X after 10 days', $v->advice);
+        $this->assertNotNull($v->follow_up_date);
+        $this->assertNotNull($v->sale_id);
+        $this->assertEqualsWithDelta($cashBefore + $total, Account::where('type', 'cash')->first()->balance(), 0.01);
+        app(Tenancy::class)->set(null);
+
+        $this->get($this->s.'/pharmacy/clinic/'.$v->id)->assertOk();
+        $this->post($this->s.'/pharmacy/clinic/'.$v->id.'/sent', ['kind' => 'reminder'])->assertRedirect();
+        $this->post($this->s.'/pharmacy/clinic/'.$v->id.'/complete', ['payment_method' => 'cash'])->assertSessionHasErrors('visit');
+
+        // A token can be cancelled when the patient leaves
+        $this->post($this->s.'/pharmacy/clinic/token', ['patient_name' => 'Gone', 'doctor_id' => $doctor->id])->assertRedirect();
+        $this->tenantScope();
+        $w = ClinicVisit::latest('id')->first();
+        app(Tenancy::class)->set(null);
+        $this->post($this->s.'/pharmacy/clinic/'.$w->id.'/cancel')->assertRedirect();
+        $this->tenantScope();
+        $this->assertSame('cancelled', $w->fresh()->status);
+        $this->assertNotNull(ClinicVisit::find($v->id)->reminder_sent_at);
+    }
+
     public function test_transfer_moves_batches_to_clinic(): void
     {
         $this->as();
