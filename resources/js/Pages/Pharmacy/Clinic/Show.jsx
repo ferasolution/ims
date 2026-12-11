@@ -19,7 +19,9 @@ export default function ClinicVisitShow({ visit }) {
 
     const header = (
         <div className="text-center">
+            {tenant.logo && <img src={tenant.logo} alt="" className="mx-auto mb-1 h-16 object-contain" />}
             <div className="text-lg font-bold">{tenant.name}</div>
+            {tenant.settings?.tagline && <div className="text-xs italic">{tenant.settings.tagline}</div>}
             <div className="text-xs">{visit.branch?.name}{visit.branch?.address ? ` · ${visit.branch.address}` : ''}</div>
             {visit.branch?.phone && <div className="text-xs">{visit.branch.phone}</div>}
         </div>

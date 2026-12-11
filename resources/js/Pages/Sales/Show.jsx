@@ -43,9 +43,10 @@ export default function SaleShow({ sale }) {
                 <Card className="print-area lg:col-span-2">
                     <div className="flex flex-wrap items-start justify-between gap-6">
                         <div className="flex items-start gap-3">
-                            {tenant.logo && <img src={tenant.logo} className="h-12 w-12 object-contain" alt="" />}
+                            {tenant.logo && <img src={tenant.logo} className="h-20 w-20 object-contain" alt="" />}
                             <div>
                                 <div className="text-xl font-bold text-slate-900">{tenant.name}</div>
+                                {tenant.settings?.tagline && <div className="text-sm text-slate-600 italic">{tenant.settings.tagline}</div>}
                                 <div className="text-sm text-slate-600">{sale.branch?.name}</div>
                                 <div className="text-sm text-slate-500">{sale.branch?.address}</div>
                                 <div className="text-sm text-slate-500">{sale.branch?.phone}</div>

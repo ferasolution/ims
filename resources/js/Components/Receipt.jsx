@@ -9,9 +9,10 @@ export default function Receipt({ sale, tenant }) {
     return (
         <div className="receipt mx-auto w-[300px] bg-white p-4 font-mono text-[12px] leading-snug text-slate-900">
             <div className="text-center">
-                {tenant?.logo && <img src={tenant.logo} alt="" className="mx-auto mb-1 h-10 object-contain" />}
+                {tenant?.logo && <img src={tenant.logo} alt="" className="mx-auto mb-1 h-16 object-contain" />}
                 <div className="text-[15px] font-bold">{tenant?.name}</div>
-                <div>{sale.branch?.name}</div>
+                {tenant?.settings?.tagline && <div className="text-[11px] italic">{tenant.settings.tagline}</div>}
+                {!pharmacy && <div>{sale.branch?.name}</div>}
                 {sale.branch?.address && <div>{sale.branch.address}</div>}
                 {sale.branch?.phone && <div>Tel: {sale.branch.phone}</div>}
             </div>

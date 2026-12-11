@@ -37,6 +37,7 @@ export default function Settings({ business, logo, settings, plan, trialEndsAt, 
                             <Input label="Invoice prefix" value={data.settings.invoice_prefix} onChange={(e) => set('invoice_prefix', e.target.value)} error={errors['settings.invoice_prefix']} />
                             <Input label="Purchase prefix" value={data.settings.purchase_prefix} onChange={(e) => set('purchase_prefix', e.target.value)} error={errors['settings.purchase_prefix']} />
                             <div />
+                            <Input className="sm:col-span-3" label="Tagline (under the name on bills)" value={data.settings.tagline ?? ''} onChange={(e) => set('tagline', e.target.value)} placeholder="e.g. Whole Saler & Retailer" />
                             <Input className="sm:col-span-3" label="Receipt footer" value={data.settings.receipt_footer ?? ''} onChange={(e) => set('receipt_footer', e.target.value)} />
                         </div>
                         <div className="mt-4"><Toggle checked={!!data.settings.low_stock_alerts} onChange={(v) => set('low_stock_alerts', v)} label="Show low stock alerts" /></div>
