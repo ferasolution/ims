@@ -65,7 +65,8 @@ class ProductController extends Controller
             $data['image'] = $this->storeImage($request);
             $product = Product::create($data);
             if ($opening > 0) {
-                $stock->move($product->id, $this->branchId(), $opening, 'opening', 'OPENING', $product, 'Opening stock');
+                $stock->move($product->id, $this->branchId(), $opening, 'opening', 'OPENING', $product, 'Opening stock',
+                    batches: [['batch_no' => $request->input('opening_batch_no') ?: 'OPENING', 'exp_date' => $request->input('opening_exp_date') ?: null, 'qty' => $opening, 'cost' => $product->cost_price]]);
             }
 
             return $product;
@@ -90,6 +91,7 @@ class ProductController extends Controller
             ->first();
 
         return Inertia::render('Products/Show', [
+            'batches' => \App\Models\ProductBatch::with('branch:id,name')->where('product_id', $product->id)->where('quantity', '>', 0)->orderBy('exp_date')->get(),
             'product' => $product,
             'stocks' => $stocks,
             'movements' => $movements,
@@ -198,6 +200,8 @@ class ProductController extends Controller
             'brands' => Brand::orderBy('name')->get(['id', 'name']),
             'units' => \App\Models\Unit::orderBy('name')->get(['id', 'name', 'short_name']),
             'defaultTax' => (float) $this->setting('default_tax_rate', 0),
+            'pharmacy' => $this->tenant()->isPharmacy(),
+            'suppliers' => \App\Models\Supplier::orderBy('name')->get(['id', 'name', 'company']),
         ];
     }
 
@@ -224,9 +228,24 @@ class ProductController extends Controller
             'is_active' => ['boolean'],
             'image' => ['nullable', 'image', 'max:2048'],
             'opening_stock' => ['nullable', 'numeric', 'min:0'],
+            'opening_batch_no' => ['nullable', 'string', 'max:60'],
+            'opening_exp_date' => ['nullable', 'date'],
+            'potency' => ['nullable', 'string', 'max:30'],
+            'form' => ['nullable', 'string', 'max:40'],
+            'manufacturer' => ['nullable', 'string', 'max:191'],
+            'pack_size' => ['nullable', 'numeric', 'min:0.001'],
+            'loose_unit' => ['nullable', 'in:ml,tab,g,drop,pill'],
+            'loose_price' => ['nullable', 'numeric', 'min:0'],
+            'allow_loose' => ['boolean'],
+            'reorder_quantity' => ['nullable', 'numeric', 'min:0'],
+            'supplier_id' => ['nullable', Rule::exists('suppliers', 'id')->where('tenant_id', $tenantId)],
         ]);
 
-        unset($data['image'], $data['opening_stock']);
+        unset($data['image'], $data['opening_stock'], $data['opening_batch_no'], $data['opening_exp_date']);
+        $data['allow_loose'] = $request->boolean('allow_loose');
+        $data['pack_size'] = $data['pack_size'] ?? 1;
+        $data['loose_price'] = $data['loose_price'] ?? 0;
+        $data['reorder_quantity'] = $data['reorder_quantity'] ?? 0;
         $data['barcode'] = $data['barcode'] ?: $data['sku'];
         $data['is_active'] = $request->boolean('is_active', true);
 

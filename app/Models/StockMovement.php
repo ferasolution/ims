@@ -12,7 +12,7 @@ class StockMovement extends Model
 
     protected $guarded = [];
 
-    protected $casts = ['quantity' => 'float', 'balance_after' => 'float'];
+    protected $casts = ['quantity' => 'float', 'balance_after' => 'float', 'batches' => 'array'];
 
     public function source(): \Illuminate\Database\Eloquent\Relations\MorphTo
     {

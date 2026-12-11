@@ -83,6 +83,9 @@ class HandleInertiaRequests extends Middleware
             'locked_branches' => Branch::where('is_locked', true)->orderBy('id')->pluck('name'),
             'low_stock_count' => $lowStock,
             'business_type' => $tenant->business_type,
+            'expiring_count' => $tenant->isPharmacy() ? \App\Models\ProductBatch::where('quantity', '>', 0)->whereNotNull('exp_date')
+                ->where('exp_date', '<=', now()->addDays((int) $tenant->setting('expiry_alert_days', 90))->toDateString())->count() : 0,
+            'branch_kind' => $tenancy->branch()?->kind,
             'rates' => $jewellery ? \App\Support\Jewellery\RateSheet::fromRate(\App\Models\MetalRate::current(), $tenant->allSettings()) : null,
         ];
     }

@@ -80,10 +80,16 @@ class SaleReturnController extends Controller
                     'quantity' => $line['quantity'], 'unit_price' => $unit, 'subtotal' => $sub,
                 ]);
                 $item->increment('returned_quantity', $line['quantity']);
-                $stock->move($item->product_id, $sale->branch_id, $line['quantity'], 'sale_return', $return->reference, $return);
+                $back = collect($item->batch_info ?? [])->first();
+                $stock->move($item->product_id, $sale->branch_id, $line['quantity'], 'sale_return', $return->reference, $return,
+                    batches: $back ? [['batch_no' => $back['batch_no'], 'mfg_date' => $back['mfg_date'] ?? null, 'exp_date' => $back['exp_date'] ?? null, 'qty' => $line['quantity']]] : []);
             }
 
             $return->update(['total' => $total]);
+            if ($data['refund_method'] !== 'store_credit') {
+                app(\App\Services\AccountService::class)->pay($data['refund_method'], (float) $total, 'refund', $return->reference, $return, $sale->branch_id, 'Refund for '.$sale->invoice_no);
+            }
+            \App\Models\AuditLog::record('sale.return', $return, "Return {$return->reference} on {$sale->invoice_no}", ['total' => $total]);
 
             $remaining = SaleItem::where('sale_id', $sale->id)->selectRaw('SUM(quantity - returned_quantity) as r')->value('r');
             $sale->update(['status' => $remaining > 0 ? 'partially_returned' : 'returned']);

@@ -62,6 +62,9 @@ class TenantProvisioner
         if ($type === 'jewellery') {
             return $this->provisionJewellery($business, $admin, $plan, $status);
         }
+        if ($type === 'pharmacy') {
+            return $this->provisionPharmacy($business, $admin, $plan, $status);
+        }
 
         return DB::transaction(function () use ($business, $admin, $plan, $status) {
             $tenant = Tenant::create([
@@ -164,6 +167,74 @@ class TenantProvisioner
             ]);
 
             return ['tenant' => $tenant, 'admin' => $user, 'branch' => $branch, 'roles' => $roles];
+        });
+    }
+
+    public const PH_MANAGER_PERMISSIONS = [
+        'dashboard.view', 'pos.view', 'products.view', 'products.create', 'products.edit', 'stock.view',
+        'purchases.view', 'purchases.create', 'purchases.edit', 'sales.view', 'sales.create', 'sales.edit',
+        'returns.view', 'returns.create', 'transfers.view', 'transfers.create', 'adjustments.view', 'adjustments.create',
+        'suppliers.view', 'suppliers.create', 'suppliers.edit', 'customers.view', 'customers.create', 'customers.edit',
+        'reports.view', 'clinic.view', 'clinic.create', 'accounts.view', 'expenses.view', 'expenses.create', 'activity.view', 'users.view',
+    ];
+
+    public const PH_CASHIER_PERMISSIONS = [
+        'dashboard.view', 'pos.view', 'products.view', 'stock.view', 'sales.view', 'sales.create', 'returns.view',
+        'customers.view', 'customers.create',
+    ];
+
+    public const PH_DOCTOR_PERMISSIONS = [
+        'dashboard.view', 'clinic.view', 'clinic.create', 'products.view', 'stock.view', 'customers.view', 'customers.create',
+    ];
+
+    public const PH_DISPENSER_PERMISSIONS = [
+        'dashboard.view', 'clinic.view', 'clinic.create', 'products.view', 'stock.view', 'transfers.view', 'customers.view', 'customers.create',
+    ];
+
+    public const PH_CATEGORIES = ['Dilutions', 'Mother Tinctures (Q)', 'Biochemic Tablets', 'Bio Combinations', 'Patent Medicines', 'Drops & Syrups', 'Ointments & Creams', 'Globules & Blank Pills', 'Trituration Tablets', 'Bach Flower', 'Cosmetics & Oils', 'Other'];
+
+    protected function provisionPharmacy(array $business, array $admin, ?Plan $plan, string $status): array
+    {
+        return DB::transaction(function () use ($business, $admin, $plan, $status) {
+            $tenant = Tenant::create([
+                'name' => $business['name'], 'slug' => $business['slug'], 'business_type' => 'pharmacy',
+                'email' => $business['email'] ?? $admin['email'], 'phone' => $business['phone'] ?? null, 'address' => $business['address'] ?? null,
+                'plan_id' => $plan?->id, 'status' => $status, 'trial_ends_at' => $status === 'trial' ? now()->addDays(14) : null,
+                'settings' => Tenant::PHARMACY_DEFAULTS,
+            ]);
+
+            $shop = Branch::create(['tenant_id' => $tenant->id, 'name' => $business['branch_name'] ?? 'Medicine Shop', 'code' => 'SHOP', 'kind' => 'shop', 'phone' => $business['phone'] ?? null, 'address' => $business['address'] ?? null]);
+            $clinic = Branch::create(['tenant_id' => $tenant->id, 'name' => $business['clinic_name'] ?? 'Clinic / Dispensary', 'code' => 'CLINIC', 'kind' => 'clinic', 'phone' => $business['phone'] ?? null, 'address' => $business['address'] ?? null]);
+
+            $mk = fn ($name, $desc, $perms, $admin = false, $all = false) => Role::create([
+                'tenant_id' => $tenant->id, 'name' => $name, 'description' => $desc, 'is_admin' => $admin, 'all_branches' => $admin || $all, 'permissions' => $perms,
+            ]);
+            $roles = [
+                'admin' => $mk('Owner', 'Full access to shop, clinic, accounts and reports', [], true),
+                'manager' => $mk('Manager', 'Runs the shop and clinic, purchases, stock and reports', self::PH_MANAGER_PERMISSIONS, false, true),
+                'staff' => $mk('Cashier', 'Shop counter billing and customers', self::PH_CASHIER_PERMISSIONS),
+                'doctor' => $mk('Doctor', 'Sees patients, writes prescriptions and fee slips', self::PH_DOCTOR_PERMISSIONS),
+                'dispenser' => $mk('Dispenser', 'Clinic counter: loose medicine and fee slips', self::PH_DISPENSER_PERMISSIONS),
+            ];
+
+            foreach (self::PH_CATEGORIES as $c) {
+                Category::create(['tenant_id' => $tenant->id, 'name' => $c]);
+            }
+            foreach ([['Bottle', 'btl'], ['Piece', 'pc'], ['Pack', 'pk'], ['Box', 'box'], ['Tube', 'tube'], ['Milliliter', 'ml'], ['Tablet', 'tab'], ['Gram', 'g']] as [$n, $sn]) {
+                Unit::create(['tenant_id' => $tenant->id, 'name' => $n, 'short_name' => $sn]);
+            }
+            foreach ([['Cash in Hand', 'cash', true], ['Bank Account', 'bank', true], ['JazzCash / Easypaisa', 'wallet', true]] as [$n, $t, $d]) {
+                \App\Models\Account::create(['tenant_id' => $tenant->id, 'name' => $n, 'type' => $t, 'is_default' => $d, 'opening_balance' => 0]);
+            }
+            \App\Models\Partner::create(['tenant_id' => $tenant->id, 'name' => $admin['name'], 'role' => 'owner', 'share_percent' => 100]);
+
+            $user = User::create([
+                'tenant_id' => $tenant->id, 'role_id' => $roles['admin']->id, 'branch_id' => $shop->id,
+                'name' => $admin['name'], 'email' => strtolower($admin['email']), 'phone' => $admin['phone'] ?? null,
+                'password' => $admin['password'], 'is_active' => true,
+            ]);
+
+            return ['tenant' => $tenant, 'admin' => $user, 'branch' => $shop, 'clinic' => $clinic, 'roles' => $roles];
         });
     }
 }

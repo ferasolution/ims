@@ -71,7 +71,7 @@ class SaleController extends Controller
     public function show(Sale $sale)
     {
         $this->guardBranch($sale->branch_id);
-        $sale->load(['items.product:id,name,sku', 'customer', 'branch:id,name,address,phone,email', 'user:id,name', 'payments.user:id,name', 'returns.items.product:id,name']);
+        $sale->load(['items.product:id,name,sku,potency', 'customer', 'branch:id,name,address,phone,email', 'user:id,name', 'payments.user:id,name', 'returns.items.product:id,name', 'doctor:id,name']);
 
         return Inertia::render('Sales/Show', ['sale' => $sale]);
     }
@@ -79,7 +79,7 @@ class SaleController extends Controller
     public function receipt(Sale $sale)
     {
         $this->guardBranch($sale->branch_id);
-        $sale->load(['items.product:id,name,sku', 'customer:id,name,phone', 'branch:id,name,address,phone', 'user:id,name']);
+        $sale->load(['items.product:id,name,sku,potency', 'customer:id,name,phone', 'branch:id,name,address,phone', 'user:id,name']);
 
         return Inertia::render('Sales/Receipt', ['sale' => $sale]);
     }
@@ -102,6 +102,8 @@ class SaleController extends Controller
             $sale->payments()->create($data + ['tenant_id' => $sale->tenant_id, 'user_id' => auth()->id()]);
             $paid = round($sale->paid_amount + $data['amount'], 2);
             $sale->update(['paid_amount' => $paid, 'payment_status' => $paid >= $sale->grand_total ? 'paid' : 'partial']);
+            app(\App\Services\AccountService::class)->receive($data['method'], (float) $data['amount'], 'receipt', $sale->invoice_no, $sale, $sale->branch_id, 'Payment received', $data['paid_on']);
+            \App\Models\AuditLog::record('sale.payment', $sale, "Payment {$data['amount']} on {$sale->invoice_no}", $data);
         });
 
         return back()->with('success', 'Payment recorded.');

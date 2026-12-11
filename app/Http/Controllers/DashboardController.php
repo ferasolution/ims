@@ -97,6 +97,23 @@ class DashboardController extends Controller
                 ->map(fn ($b) => ['name' => $b->name, 'total' => round((float) ($totals[$b->id] ?? 0), 2)]);
         }
 
-        return Inertia::render('Dashboard', compact('stats', 'chart', 'topProducts', 'lowStock', 'paymentMix', 'recent', 'branchCompare'));
+        $pharmacy = null;
+        if ($this->tenant()->isPharmacy()) {
+            $days = (int) $this->setting('expiry_alert_days', 90);
+            $visits = \App\Models\ClinicVisit::whereDate('visit_date', now()->toDateString())
+                ->selectRaw("COUNT(*) as n, SUM(CASE WHEN type='consultation' THEN 1 ELSE 0 END) as consults, COALESCE(SUM(fee),0) as fees, COALESCE(SUM(total),0) as total, COALESCE(SUM(doctor_share),0) as doctor")->first();
+            $pharmacy = [
+                'clinic_today' => $visits,
+                'expiring' => \App\Models\ProductBatch::where('quantity', '>', 0)->whereNotNull('exp_date')->whereBetween('exp_date', [now()->toDateString(), now()->addDays($days)->toDateString()])->count(),
+                'expired' => \App\Models\ProductBatch::where('quantity', '>', 0)->whereNotNull('exp_date')->where('exp_date', '<', now()->toDateString())->count(),
+                'accounts' => \App\Models\Account::where('is_active', true)->get()->map(fn ($a) => ['id' => $a->id, 'name' => $a->name, 'type' => $a->type, 'balance' => $a->balance()]),
+                'expenses_month' => (float) \App\Models\Expense::where('expense_date', '>=', now()->startOfMonth()->toDateString())->sum('amount'),
+                'doctor_payable' => collect(app(\App\Services\Pharmacy\PharmacyReports::class)->doctorPayable())->sum('payable'),
+                'supplier_due' => (float) \App\Models\Purchase::where('payment_status', '!=', 'paid')->sum(DB::raw('grand_total - paid_amount')),
+                'month_net' => app(\App\Services\Pharmacy\PharmacyReports::class)->combined(now()->startOfMonth(), now())['summary']['net'],
+            ];
+        }
+
+        return Inertia::render('Dashboard', compact('stats', 'chart', 'topProducts', 'lowStock', 'paymentMix', 'recent', 'branchCompare', 'pharmacy'));
     }
 }

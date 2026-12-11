@@ -51,6 +51,37 @@ class Tenant extends Model
         'low_stock_alerts' => false,
     ];
 
+    public const PHARMACY_DEFAULTS = [
+        'currency' => 'PKR',
+        'currency_symbol' => 'Rs',
+        'currency_decimals' => 0,
+        'timezone' => 'Asia/Karachi',
+        'default_tax_rate' => 0,
+        'invoice_prefix' => 'SH',
+        'purchase_prefix' => 'PO',
+        'visit_prefix' => 'CL',
+        'expiry_alert_days' => 90,
+        'doctor_share_percent' => 60,
+        'counter_shop_percent' => 40,
+        'loose_sizes' => [
+            ['label' => '10 ml', 'qty' => 10, 'unit' => 'ml'],
+            ['label' => '20 ml', 'qty' => 20, 'unit' => 'ml'],
+            ['label' => '30 ml', 'qty' => 30, 'unit' => 'ml'],
+            ['label' => '10 tab', 'qty' => 10, 'unit' => 'tab'],
+            ['label' => '20 tab', 'qty' => 20, 'unit' => 'tab'],
+        ],
+        'recurring_expenses' => [],
+        'whatsapp_country_code' => '92',
+        'shop_whatsapp' => '',
+        'receipt_footer' => 'Get well soon. Medicines once sold are returnable within 3 days with receipt.',
+        'low_stock_alerts' => true,
+    ];
+
+    public function isPharmacy(): bool
+    {
+        return $this->business_type === 'pharmacy';
+    }
+
     public function isJewellery(): bool
     {
         return $this->business_type === 'jewellery';
@@ -83,7 +114,11 @@ class Tenant extends Model
 
     public function allSettings(): array
     {
-        $base = $this->isJewellery() ? array_merge(self::DEFAULT_SETTINGS, self::JEWELLERY_DEFAULTS) : self::DEFAULT_SETTINGS;
+        $base = match ($this->business_type) {
+            'jewellery' => array_merge(self::DEFAULT_SETTINGS, self::JEWELLERY_DEFAULTS),
+            'pharmacy' => array_merge(self::DEFAULT_SETTINGS, self::PHARMACY_DEFAULTS),
+            default => self::DEFAULT_SETTINGS,
+        };
 
         return array_merge($base, $this->settings ?? []);
     }

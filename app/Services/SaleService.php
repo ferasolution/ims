@@ -10,7 +10,7 @@ use Illuminate\Validation\ValidationException;
 
 class SaleService
 {
-    public function __construct(protected StockService $stock) {}
+    public function __construct(protected StockService $stock, protected AccountService $accounts) {}
 
     /**
      * @param  array{branch_id:int, customer_id?:int|null, items:array<int, array{product_id:int, quantity:float, unit_price?:float}>,
@@ -34,9 +34,20 @@ class SaleService
                 if (! $product) {
                     throw ValidationException::withMessages(['items' => 'A selected product no longer exists.']);
                 }
-                $qty = round((float) $item['quantity'], 2);
-                $price = round((float) ($item['unit_price'] ?? $product->price), 2);
-                $lineSub = round($qty * $price, 2);
+                $loose = ($item['mode'] ?? 'pack') === 'loose';
+                if ($loose) {
+                    if (! $product->allow_loose || $product->pack_size <= 0) {
+                        throw ValidationException::withMessages(['items' => "{$product->name} cannot be sold loose."]);
+                    }
+                    $looseQty = round((float) ($item['loose_qty'] ?? $item['quantity']), 3);
+                    $qty = round($looseQty / $product->pack_size, 4);
+                    $price = round((float) ($item['unit_price'] ?? $product->loose_price), 2);
+                    $lineSub = round($looseQty * $price, 2);
+                } else {
+                    $qty = round((float) $item['quantity'], 4);
+                    $price = round((float) ($item['unit_price'] ?? $product->price), 2);
+                    $lineSub = round($qty * $price, 2);
+                }
                 $lineTax = round($lineSub * $product->tax_rate / 100, 2);
                 $subtotal += $lineSub;
                 $tax += $lineTax;
@@ -45,6 +56,9 @@ class SaleService
                     'product_id' => $product->id, 'quantity' => $qty, 'unit_price' => $price,
                     'cost_price' => $product->cost_price, 'tax_rate' => $product->tax_rate,
                     'tax_amount' => $lineTax, 'subtotal' => $lineSub,
+                    'sale_mode' => $loose ? 'loose' : 'pack',
+                    'loose_qty' => $loose ? $looseQty : null,
+                    'loose_unit' => $loose ? $product->loose_unit : null,
                 ];
             }
 
@@ -60,6 +74,8 @@ class SaleService
                 'tenant_id' => $data['tenant_id'] ?? null,
                 'branch_id' => $data['branch_id'],
                 'customer_id' => $data['customer_id'] ?? null,
+                'doctor_id' => $data['doctor_id'] ?? null,
+                'clinic_visit_id' => $data['clinic_visit_id'] ?? null,
                 'user_id' => $data['user_id'] ?? auth()->id(),
                 'invoice_no' => $data['invoice_no'] ?? DocumentNumber::next(Sale::class, 'invoice_no', $prefix),
                 'sale_date' => $data['sale_date'] ?? now(),
@@ -78,11 +94,11 @@ class SaleService
             ]);
 
             foreach ($lines as $line) {
-                $sale->items()->create($line);
-                $this->stock->move(
+                $movement = $this->stock->move(
                     $line['product_id'], $sale->branch_id, -$line['quantity'], 'sale', $sale->invoice_no, $sale,
                     userId: $sale->user_id, at: $data['sale_date'] ?? null,
                 );
+                $sale->items()->create($line + ['batch_info' => $movement->batches ?: null]);
             }
 
             if ($paid > 0) {
@@ -95,6 +111,9 @@ class SaleService
                     'method' => $sale->payment_method,
                     'paid_on' => $sale->sale_date->toDateString(),
                 ]);
+                if (empty($data['skip_accounts'])) {
+                    $this->accounts->receive($sale->payment_method, $paid, 'sale', $sale->invoice_no, $sale, $sale->branch_id, 'Sale', $sale->sale_date, null, $sale->user_id);
+                }
             }
 
             return $sale;

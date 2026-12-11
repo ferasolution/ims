@@ -87,6 +87,45 @@ Route::middleware(['auth', 'tenant'])
             Route::post('/customers/{id}/receipt', [Controllers\Jewellery\LedgerController::class, 'receipt'])->name('ledger.receipt')->middleware('can:sales.edit');
         });
 
+        // Pharmacy & clinic mode
+        Route::middleware('biz:pharmacy')->prefix('pharmacy')->name('ph.')->group(function () {
+            $P = 'App\\Http\\Controllers\\Pharmacy\\';
+            Route::get('/clinic', [$P.'ClinicController', 'index'])->name('clinic.index')->middleware('can:clinic.view');
+            Route::get('/clinic/desk', [$P.'ClinicController', 'create'])->name('clinic.create')->middleware('can:clinic.create');
+            Route::post('/clinic', [$P.'ClinicController', 'store'])->name('clinic.store')->middleware('can:clinic.create');
+            Route::get('/clinic/{visit}', [$P.'ClinicController', 'show'])->name('clinic.show')->middleware('can:clinic.view');
+
+            Route::get('/doctors', [$P.'DoctorController', 'index'])->name('doctors.index')->middleware('can:clinic.edit');
+            Route::post('/doctors', [$P.'DoctorController', 'store'])->name('doctors.store')->middleware('can:clinic.edit');
+            Route::put('/doctors/{doctor}', [$P.'DoctorController', 'update'])->name('doctors.update')->middleware('can:clinic.edit');
+            Route::post('/doctors/{doctor}/payout', [$P.'DoctorController', 'payout'])->name('doctors.payout')->middleware('can:accounts.create');
+
+            Route::get('/batches', [$P.'BatchController', 'index'])->name('batches.index')->middleware('can:stock.view');
+            Route::post('/batches/{batch}/write-off', [$P.'BatchController', 'writeOff'])->name('batches.writeoff')->middleware('can:adjustments.create');
+            Route::get('/reorder', [$P.'ReorderController', 'index'])->name('reorder.index')->middleware('can:purchases.view');
+            Route::post('/market-purchase', [$P.'MarketPurchaseController', 'store'])->name('market.store')->middleware('can:purchases.create');
+
+            Route::get('/accounts', [$P.'AccountController', 'index'])->name('accounts.index')->middleware('can:accounts.view');
+            Route::post('/accounts', [$P.'AccountController', 'store'])->name('accounts.store')->middleware('can:accounts.create');
+            Route::post('/accounts/transfer', [$P.'AccountController', 'transfer'])->name('accounts.transfer')->middleware('can:accounts.create');
+            Route::get('/accounts/{account}', [$P.'AccountController', 'show'])->name('accounts.show')->middleware('can:accounts.view');
+            Route::post('/accounts/{account}/adjust', [$P.'AccountController', 'adjust'])->name('accounts.adjust')->middleware('can:accounts.create');
+
+            Route::get('/expenses', [$P.'ExpenseController', 'index'])->name('expenses.index')->middleware('can:expenses.view');
+            Route::post('/expenses', [$P.'ExpenseController', 'store'])->name('expenses.store')->middleware('can:expenses.create');
+            Route::post('/expenses/recurring', [$P.'ExpenseController', 'recurring'])->name('expenses.recurring')->middleware('can:settings.edit');
+            Route::delete('/expenses/{expense}', [$P.'ExpenseController', 'destroy'])->name('expenses.destroy')->middleware('can:expenses.delete');
+
+            Route::get('/partners', [$P.'PartnerController', 'index'])->name('partners.index')->middleware('can:settings.view');
+            Route::post('/partners', [$P.'PartnerController', 'save'])->name('partners.save')->middleware('can:settings.edit');
+            Route::post('/drawings', [$P.'PartnerController', 'drawing'])->name('drawings.store')->middleware('can:accounts.create');
+
+            Route::get('/activity', [$P.'ActivityController', 'index'])->name('activity.index')->middleware('can:activity.view');
+            Route::get('/reports/{type?}', [$P.'ReportController', 'index'])->name('reports.index')->middleware('can:reports.view');
+            Route::get('/customers/{id}/statement', [$P.'StatementController', 'customer'])->name('statement.customer')->middleware('can:customers.view');
+            Route::get('/suppliers/{id}/statement', [$P.'StatementController', 'supplier'])->name('statement.supplier')->middleware('can:suppliers.view');
+        });
+
         // POS
         Route::middleware('can:pos.view')->group(function () {
             Route::get('/pos', [Controllers\PosController::class, 'index'])->name('pos');

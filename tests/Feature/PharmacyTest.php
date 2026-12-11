@@ -1,0 +1,184 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Account;
+use App\Models\ClinicVisit;
+use App\Models\Customer;
+use App\Models\Doctor;
+use App\Models\Product;
+use App\Models\ProductBatch;
+use App\Models\Stock;
+use App\Models\User;
+use App\Services\Pharmacy\ClinicService;
+use App\Support\Tenancy;
+use Database\Seeders\PharmacyDemoSeeder;
+use Database\Seeders\PlatformSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class PharmacyTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected User $owner;
+
+    protected string $s = '/shifa-homoeo';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(PlatformSeeder::class);
+        $this->seed(PharmacyDemoSeeder::class);
+        $this->owner = User::where('email', 'admin@shifahomoeo.com')->firstOrFail();
+    }
+
+    protected function as(string $email = 'admin@shifahomoeo.com'): User
+    {
+        $u = User::where('email', $email)->firstOrFail();
+        app(Tenancy::class)->set(null);
+        $this->actingAs($u);
+
+        return $u;
+    }
+
+    protected function tenantScope(): void
+    {
+        app(Tenancy::class)->set($this->owner->tenant);
+    }
+
+    public function test_split_rules(): void
+    {
+        $settings = ['doctor_share_percent' => 60, 'counter_shop_percent' => 40];
+        $doc = new Doctor(['share_percent' => null]);
+        $a = ClinicService::split(1000, $doc, $settings);
+        $this->assertSame('consultation', $a['type']);
+        $this->assertEquals(600, $a['doctor_share']);
+        $this->assertEquals(400, $a['shop_share']);
+        $b = ClinicService::split(500, null, $settings);
+        $this->assertSame('counter', $b['type']);
+        $this->assertEquals(200, $b['shop_share']);
+        $this->assertEquals(300, $b['clinic_share']);
+    }
+
+    public function test_pages_render(): void
+    {
+        $this->withoutExceptionHandling();
+        $this->as();
+        $this->tenantScope();
+        $visit = ClinicVisit::first();
+        $customer = Customer::first();
+        $account = Account::first();
+        $supplier = \App\Models\Supplier::first();
+        $product = Product::first();
+        app(Tenancy::class)->set(null);
+
+        foreach (['/dashboard', '/pos', '/products', '/products/create', '/products/'.$product->id, '/stock', '/purchases', '/purchases/create', '/sales', '/transfers', '/transfers/create',
+            '/customers', '/suppliers', '/users', '/roles', '/branches', '/settings',
+            '/pharmacy/clinic', '/pharmacy/clinic/desk', '/pharmacy/clinic/'.$visit->id, '/pharmacy/doctors', '/pharmacy/batches', '/pharmacy/batches?view=expired',
+            '/pharmacy/reorder', '/pharmacy/accounts', '/pharmacy/accounts/'.$account->id, '/pharmacy/expenses', '/pharmacy/partners', '/pharmacy/activity',
+            '/pharmacy/customers/'.$customer->id.'/statement', '/pharmacy/suppliers/'.$supplier->id.'/statement'] as $path) {
+            $this->get($this->s.$path)->assertOk();
+        }
+        foreach (array_keys(\App\Http\Controllers\Pharmacy\ReportController::TYPES) as $type) {
+            $this->get($this->s.'/pharmacy/reports/'.$type)->assertOk();
+        }
+    }
+
+    public function test_loose_sale_uses_fefo_batches_and_records_cash(): void
+    {
+        $this->as();
+        $this->tenantScope();
+        $shopId = $this->owner->branch_id;
+        $product = Product::where('allow_loose', true)->where('loose_unit', 'ml')->whereHas('stocks', fn ($q) => $q->where('branch_id', $shopId)->where('quantity', '>', 2))->firstOrFail();
+        $before = Stock::where('product_id', $product->id)->where('branch_id', $shopId)->value('quantity');
+        $cash = Account::where('type', 'cash')->first();
+        $cashBefore = $cash->balance();
+        app(Tenancy::class)->set(null);
+
+        $res = $this->postJson($this->s.'/pos', [
+            'items' => [['product_id' => $product->id, 'mode' => 'loose', 'loose_qty' => 10, 'quantity' => 10, 'unit_price' => $product->loose_price]],
+            'payment_method' => 'cash', 'paid_amount' => 10 * $product->loose_price,
+        ])->assertOk();
+
+        $this->tenantScope();
+        $after = Stock::where('product_id', $product->id)->where('branch_id', $shopId)->value('quantity');
+        $this->assertEqualsWithDelta($before - 10 / $product->pack_size, $after, 0.0002);
+        $item = \App\Models\SaleItem::where('sale_id', $res->json('sale.id'))->first();
+        $this->assertSame('loose', $item->sale_mode);
+        $this->assertNotEmpty($item->batch_info);
+        $this->assertEqualsWithDelta($cashBefore + 10 * $product->loose_price, $cash->fresh()->balance(), 0.01);
+        $this->assertEqualsWithDelta((float) $after, (float) ProductBatch::where('product_id', $product->id)->where('branch_id', $shopId)->sum('quantity'), 0.001);
+    }
+
+    public function test_clinic_visit_split_and_fee_slip(): void
+    {
+        $this->as('dr.ahmed@shifahomoeo.com');
+        $this->tenantScope();
+        $doctor = Doctor::where('name', 'Dr. Ahmed Raza')->first();
+        $clinicId = \App\Models\Branch::where('kind', 'clinic')->value('id');
+        $product = Product::where('allow_loose', true)->whereHas('stocks', fn ($q) => $q->where('branch_id', $clinicId)->where('quantity', '>', 1))->firstOrFail();
+        app(Tenancy::class)->set(null);
+
+        $this->post($this->s.'/pharmacy/clinic', [
+            'patient_name' => 'Test Patient', 'patient_phone' => '0300-0000001', 'doctor_id' => $doctor->id, 'fee' => 600,
+            'items' => [['product_id' => $product->id, 'mode' => 'loose', 'loose_qty' => 10, 'unit_price' => $product->loose_price]],
+            'payment_method' => 'cash',
+        ])->assertRedirect();
+
+        $this->tenantScope();
+        $v = ClinicVisit::latest('id')->first();
+        $total = 600 + 10 * $product->loose_price;
+        $this->assertEquals($total, $v->total);
+        $this->assertEqualsWithDelta($total * 0.6, $v->doctor_share, 0.01);
+        $this->assertEqualsWithDelta($total * 0.4, $v->shop_share, 0.01);
+        $this->assertNotNull($v->customer_id);
+    }
+
+    public function test_transfer_moves_batches_to_clinic(): void
+    {
+        $this->as();
+        $this->tenantScope();
+        $shopId = \App\Models\Branch::where('kind', 'shop')->value('id');
+        $clinicId = \App\Models\Branch::where('kind', 'clinic')->value('id');
+        $product = Product::whereHas('stocks', fn ($q) => $q->where('branch_id', $shopId)->where('quantity', '>', 3))->firstOrFail();
+        $clinicBefore = (float) ProductBatch::where('product_id', $product->id)->where('branch_id', $clinicId)->sum('quantity');
+        app(Tenancy::class)->set(null);
+
+        $this->post($this->s.'/transfers', ['from_branch_id' => $shopId, 'to_branch_id' => $clinicId, 'transfer_date' => now()->toDateString(), 'items' => [['product_id' => $product->id, 'quantity' => 2]]])->assertRedirect();
+
+        $this->tenantScope();
+        $this->assertEqualsWithDelta($clinicBefore + 2, (float) ProductBatch::where('product_id', $product->id)->where('branch_id', $clinicId)->sum('quantity'), 0.001);
+    }
+
+    public function test_market_purchase_expense_partners_and_write_off(): void
+    {
+        $this->as();
+        $this->tenantScope();
+        $product = Product::first();
+        $cash = Account::where('type', 'cash')->first();
+        $branch = $this->owner->branch_id;
+        $expired = ProductBatch::where('quantity', '>', 0)->where('exp_date', '<', now()->toDateString())->first();
+        app(Tenancy::class)->set(null);
+
+        $this->postJson($this->s.'/pharmacy/market-purchase', ['product_id' => $product->id, 'quantity' => 2, 'unit_cost' => 100, 'paid' => true])->assertOk()->assertJsonPath('product.id', $product->id);
+        $this->post($this->s.'/pharmacy/expenses', ['category' => 'Tea & Refreshments', 'expense_date' => now()->toDateString(), 'amount' => 500, 'branch_id' => $branch, 'account_id' => $cash->id])->assertRedirect();
+        $this->post($this->s.'/pharmacy/partners', ['partners' => [['name' => 'Owner', 'role' => 'owner', 'share_percent' => 70], ['name' => 'Partner', 'role' => 'partner', 'share_percent' => 30]]])->assertRedirect();
+        $this->post($this->s.'/pharmacy/partners', ['partners' => [['name' => 'Owner', 'role' => 'owner', 'share_percent' => 70]]])->assertSessionHasErrors('partners');
+        if ($expired) {
+            $this->post($this->s.'/pharmacy/batches/'.$expired->id.'/write-off', ['reason' => 'expired'])->assertRedirect();
+            $this->tenantScope();
+            $this->assertEquals(0, $expired->fresh()->quantity);
+        }
+        $this->tenantScope();
+        $this->assertGreaterThan(0, \App\Models\AuditLog::where('action', 'like', 'expense.%')->count());
+    }
+
+    public function test_cashier_cannot_open_accounts_or_activity(): void
+    {
+        $this->as('counter@shifahomoeo.com');
+        $this->get($this->s.'/pharmacy/accounts')->assertForbidden();
+        $this->get($this->s.'/pharmacy/activity')->assertForbidden();
+        $this->get($this->s.'/pos')->assertOk();
+    }
+}

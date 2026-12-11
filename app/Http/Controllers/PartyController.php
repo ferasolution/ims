@@ -23,7 +23,8 @@ abstract class PartyController extends Controller
         $model = $this->model();
         $parties = $model::query()
             ->when($request->query('search'), fn ($q, $v) => $q->where(fn ($w) => $w->where('name', 'like', "%{$v}%")
-                ->orWhere('company', 'like', "%{$v}%")->orWhere('email', 'like', "%{$v}%")->orWhere('phone', 'like', "%{$v}%")))
+                ->orWhere('company', 'like', "%{$v}%")->orWhere('email', 'like', "%{$v}%")->orWhere('phone', 'like', "%{$v}%")
+                ->when($this->type() === 'customers', fn ($x) => $x->orWhere('code', 'like', "%{$v}%"))))
             ->orderBy('name')->paginate(20)->withQueryString();
 
         $totals = $this->totalsQuery(collect($parties->items())->pluck('id')->all());
@@ -45,7 +46,11 @@ abstract class PartyController extends Controller
 
     public function store(Request $request)
     {
-        $this->model()::create($this->validated($request));
+        $data = $this->validated($request);
+        if ($this->type() === 'customers' && empty($data['code']) && $this->tenant()->isPharmacy()) {
+            $data['code'] = \App\Services\DocumentNumber::next(\App\Models\Customer::class, 'code', 'C');
+        }
+        $this->model()::create($data);
 
         return back()->with('success', ucfirst(rtrim($this->type(), 's')).' added.');
     }
@@ -66,7 +71,10 @@ abstract class PartyController extends Controller
 
     protected function validated(Request $request): array
     {
-        return $request->validate([
+        $extra = $this->type() === 'customers'
+            ? ['code' => ['nullable', 'string', 'max:30'], 'discount_percent' => ['nullable', 'numeric', 'min:0', 'max:100'], 'age' => ['nullable', 'integer', 'min:0', 'max:130'], 'gender' => ['nullable', 'in:male,female,other']]
+            : ['is_local' => ['boolean']];
+        $data = $request->validate($extra + [
             'name' => ['required', 'string', 'max:191'],
             'company' => ['nullable', 'string', 'max:191'],
             'email' => ['nullable', 'email', 'max:191'],
@@ -75,5 +83,12 @@ abstract class PartyController extends Controller
             'tax_number' => ['nullable', 'string', 'max:64'],
             'notes' => ['nullable', 'string', 'max:1000'],
         ]);
+        if ($this->type() === 'customers') {
+            $data['discount_percent'] = $data['discount_percent'] ?? 0;
+        } else {
+            $data['is_local'] = $request->boolean('is_local');
+        }
+
+        return $data;
     }
 }

@@ -21,5 +21,6 @@ class DatabaseSeeder extends Seeder
 
         $this->call(DemoSeeder::class);
         $this->call(JewelleryDemoSeeder::class);
+        $this->call(PharmacyDemoSeeder::class);
     }
 }

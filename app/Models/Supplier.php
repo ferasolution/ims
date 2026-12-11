@@ -10,4 +10,6 @@ class Supplier extends Model
     use BelongsToTenant;
 
     protected $guarded = [];
+
+    protected $casts = ['is_local' => 'boolean'];
 }

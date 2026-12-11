@@ -25,6 +25,12 @@ class AppServiceProvider extends ServiceProvider
         }
         Model::preventLazyLoading(false);
 
+        foreach ([\App\Models\Product::class, \App\Models\Customer::class, \App\Models\Supplier::class, \App\Models\User::class, \App\Models\Role::class,
+            \App\Models\Branch::class, \App\Models\Doctor::class, \App\Models\Account::class, \App\Models\Expense::class, \App\Models\Partner::class,
+            \App\Models\Category::class, \App\Models\Purchase::class, \App\Models\Drawing::class, \App\Models\DoctorPayout::class, \App\Models\Tenant::class] as $model) {
+            $model::observe(\App\Observers\AuditObserver::class);
+        }
+
         // "can:products.view" style checks resolve against the user's role permissions.
         Gate::before(function (User $user, string $ability) {
             if (str_contains($ability, '.')) {

@@ -19,6 +19,10 @@ class Product extends Model
         'tax_rate' => 'float',
         'alert_quantity' => 'float',
         'is_active' => 'boolean',
+        'pack_size' => 'float',
+        'loose_price' => 'float',
+        'allow_loose' => 'boolean',
+        'reorder_quantity' => 'float',
     ];
 
     protected $appends = ['image_url'];
@@ -38,6 +42,16 @@ class Product extends Model
         return $this->belongsTo(Unit::class);
     }
 
+    public function supplier(): BelongsTo
+    {
+        return $this->belongsTo(Supplier::class);
+    }
+
+    public function batches(): HasMany
+    {
+        return $this->hasMany(ProductBatch::class);
+    }
+
     public function stocks(): HasMany
     {
         return $this->hasMany(Stock::class);
@@ -55,9 +69,10 @@ class Product extends Model
         }
 
         return $query->where(function ($q) use ($term) {
-            $q->where('name', 'like', "%{$term}%")
-                ->orWhere('sku', 'like', "%{$term}%")
-                ->orWhere('barcode', $term);
+            $q->where('products.name', 'like', "%{$term}%")
+                ->orWhere('products.sku', 'like', "%{$term}%")
+                ->orWhere('products.potency', 'like', "%{$term}%")
+                ->orWhere('products.barcode', $term);
         });
     }
 }

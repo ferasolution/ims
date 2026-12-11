@@ -84,6 +84,7 @@ class BranchController extends Controller
             'phone' => ['nullable', 'string', 'max:40'],
             'email' => ['nullable', 'email', 'max:191'],
             'address' => ['nullable', 'string', 'max:191'],
-        ]);
+            'kind' => ['nullable', 'in:shop,clinic'],
+        ]) + ['kind' => $request->input('kind', 'shop') ?: 'shop'];
     }
 }

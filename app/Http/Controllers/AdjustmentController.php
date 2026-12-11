@@ -44,7 +44,8 @@ class AdjustmentController extends Controller
             'items' => ['required', 'array', 'min:1'],
             'items.*.product_id' => ['required', Rule::exists('products', 'id')->where('tenant_id', $tenantId)],
             'items.*.type' => ['required', 'in:add,subtract'],
-            'items.*.quantity' => ['required', 'numeric', 'min:0.01'],
+            'items.*.quantity' => ['required', 'numeric', 'min:0.0001'],
+            'items.*.batch_id' => ['nullable', 'integer'],
             'notes' => ['nullable', 'string', 'max:1000'],
         ]);
 
@@ -58,10 +59,11 @@ class AdjustmentController extends Controller
                 'notes' => $data['notes'] ?? null,
             ]);
             foreach ($data['items'] as $item) {
-                $adjustment->items()->create($item);
+                $adjustment->items()->create(collect($item)->only(['product_id', 'type', 'quantity'])->all());
                 $qty = $item['type'] === 'add' ? $item['quantity'] : -$item['quantity'];
-                $stock->move($item['product_id'], $adjustment->branch_id, $qty, 'adjustment', $adjustment->reference, $adjustment, self::REASONS[$data['reason']]);
+                $stock->move($item['product_id'], $adjustment->branch_id, $qty, 'adjustment', $adjustment->reference, $adjustment, self::REASONS[$data['reason']], fromBatchId: $item['batch_id'] ?? null);
             }
+            \App\Models\AuditLog::record('stock.adjustment', $adjustment, "Adjustment {$adjustment->reference}: ".self::REASONS[$data['reason']], ['items' => $data['items']]);
 
             return $adjustment;
         });

@@ -55,10 +55,13 @@ class PurchaseController extends Controller
             'items.*.product_id' => ['required', Rule::exists('products', 'id')->where('tenant_id', $tenantId)],
             'items.*.quantity' => ['required', 'numeric', 'min:0.01'],
             'items.*.unit_cost' => ['required', 'numeric', 'min:0'],
+            'items.*.batch_no' => ['nullable', 'string', 'max:60'],
+            'items.*.mfg_date' => ['nullable', 'date'],
+            'items.*.exp_date' => ['nullable', 'date'],
             'discount' => ['nullable', 'numeric', 'min:0'],
             'shipping' => ['nullable', 'numeric', 'min:0'],
             'paid_amount' => ['nullable', 'numeric', 'min:0'],
-            'payment_method' => ['nullable', 'in:cash,card,bank,check'],
+            'payment_method' => ['nullable', 'in:cash,card,bank,check,mobile'],
             'notes' => ['nullable', 'string', 'max:1000'],
         ]);
 
@@ -71,7 +74,8 @@ class PurchaseController extends Controller
                 $lineSub = round($item['quantity'] * $item['unit_cost'], 2);
                 $lineTax = 0; // purchase prices are entered tax-inclusive
                 $subtotal += $lineSub;
-                $lines[] = ['product_id' => $p->id, 'quantity' => $item['quantity'], 'unit_cost' => $item['unit_cost'], 'tax_rate' => 0, 'tax_amount' => $lineTax, 'subtotal' => $lineSub];
+                $lines[] = ['product_id' => $p->id, 'quantity' => $item['quantity'], 'unit_cost' => $item['unit_cost'], 'tax_rate' => 0, 'tax_amount' => $lineTax, 'subtotal' => $lineSub,
+                    'batch_no' => $item['batch_no'] ?? null, 'mfg_date' => $item['mfg_date'] ?? null, 'exp_date' => $item['exp_date'] ?? null];
             }
             $discount = (float) ($data['discount'] ?? 0);
             $shipping = (float) ($data['shipping'] ?? 0);
@@ -101,6 +105,7 @@ class PurchaseController extends Controller
                     'payable_type' => Purchase::class, 'payable_id' => $purchase->id, 'user_id' => auth()->id(),
                     'amount' => $paid, 'method' => $data['payment_method'] ?? 'cash', 'paid_on' => $data['purchase_date'],
                 ]);
+                app(\App\Services\AccountService::class)->pay($data['payment_method'] ?? 'cash', $paid, 'purchase_payment', $purchase->reference, $purchase, $purchase->branch_id, 'Paid to supplier');
             }
 
             if ($data['status'] === 'received') {
@@ -138,7 +143,7 @@ class PurchaseController extends Controller
         $due = round($purchase->grand_total - $purchase->paid_amount, 2);
         $data = $request->validate([
             'amount' => ['required', 'numeric', 'min:0.01', 'max:'.max($due, 0.01)],
-            'method' => ['required', 'in:cash,card,bank,check'],
+            'method' => ['required', 'in:cash,card,bank,check,mobile'],
             'paid_on' => ['required', 'date'],
             'note' => ['nullable', 'string', 'max:191'],
         ]);
@@ -150,6 +155,7 @@ class PurchaseController extends Controller
             $purchase->payments()->create($data + ['tenant_id' => $purchase->tenant_id, 'user_id' => auth()->id()]);
             $paid = round($purchase->paid_amount + $data['amount'], 2);
             $purchase->update(['paid_amount' => $paid, 'payment_status' => $paid >= $purchase->grand_total ? 'paid' : 'partial']);
+            app(\App\Services\AccountService::class)->pay($data['method'], (float) $data['amount'], 'purchase_payment', $purchase->reference, $purchase, $purchase->branch_id, 'Supplier payment', $data['paid_on']);
         });
 
         return back()->with('success', 'Payment recorded.');
@@ -170,7 +176,8 @@ class PurchaseController extends Controller
     protected function receiveStock(Purchase $purchase, StockService $stock): void
     {
         foreach ($purchase->items()->get() as $item) {
-            $stock->move($item->product_id, $purchase->branch_id, $item->quantity, 'purchase', $purchase->reference, $purchase);
+            $stock->move($item->product_id, $purchase->branch_id, $item->quantity, 'purchase', $purchase->reference, $purchase,
+                batches: [['batch_no' => $item->batch_no ?: 'NO-BATCH', 'mfg_date' => $item->mfg_date, 'exp_date' => $item->exp_date, 'qty' => $item->quantity, 'cost' => $item->unit_cost, 'purchase_id' => $purchase->id]]);
             Product::whereKey($item->product_id)->update(['cost_price' => $item->unit_cost]);
         }
         $purchase->update(['status' => 'received', 'received_at' => now()]);

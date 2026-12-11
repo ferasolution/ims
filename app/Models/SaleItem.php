@@ -11,7 +11,7 @@ class SaleItem extends Model
 
     protected $casts = [
         'quantity' => 'float', 'returned_quantity' => 'float', 'unit_price' => 'float', 'cost_price' => 'float',
-        'tax_rate' => 'float', 'tax_amount' => 'float', 'subtotal' => 'float',
+        'tax_rate' => 'float', 'tax_amount' => 'float', 'subtotal' => 'float', 'loose_qty' => 'float', 'batch_info' => 'array',
     ];
 
     public function product(): BelongsTo

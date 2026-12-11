@@ -36,6 +36,11 @@ class Sale extends Model
         return $this->belongsTo(Customer::class);
     }
 
+    public function doctor(): BelongsTo
+    {
+        return $this->belongsTo(Doctor::class);
+    }
+
     public function branch(): BelongsTo
     {
         return $this->belongsTo(Branch::class);

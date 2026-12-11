@@ -41,7 +41,14 @@ class Role extends Model
         'oldgold' => ['label' => 'Old Gold & Exchange', 'actions' => ['view', 'create']],
         'pricing' => ['label' => 'Price Override & Discounts', 'actions' => ['edit']],
         'costs' => ['label' => 'See Purchase Costs', 'actions' => ['view']],
+        // Pharmacy & clinic mode
+        'clinic' => ['label' => 'Clinic Desk & Fee Slips', 'actions' => ['view', 'create', 'edit']],
+        'accounts' => ['label' => 'Cash & Bank Accounts', 'actions' => ['view', 'create']],
+        'expenses' => ['label' => 'Expenses', 'actions' => ['view', 'create', 'delete']],
+        'activity' => ['label' => 'Activity Log', 'actions' => ['view']],
     ];
+
+    public const PHARMACY_ONLY = ['clinic', 'accounts', 'expenses', 'activity'];
 
     public const JEWELLERY_ONLY = ['rates', 'oldgold', 'pricing', 'costs'];
 
@@ -50,7 +57,11 @@ class Role extends Model
 
     public static function modulesFor(?string $businessType): array
     {
-        $hide = $businessType === 'jewellery' ? self::RETAIL_ONLY : self::JEWELLERY_ONLY;
+        $hide = match ($businessType) {
+            'jewellery' => array_merge(self::RETAIL_ONLY, self::PHARMACY_ONLY),
+            'pharmacy' => self::JEWELLERY_ONLY,
+            default => array_merge(self::JEWELLERY_ONLY, self::PHARMACY_ONLY),
+        };
 
         return array_diff_key(self::MODULES, array_flip($hide));
     }

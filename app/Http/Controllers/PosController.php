@@ -14,10 +14,18 @@ class PosController extends Controller
 {
     public function index()
     {
+        $pharmacy = $this->tenant()->isPharmacy();
+
         return Inertia::render('Pos/Index', [
             'categories' => Category::orderBy('name')->get(['id', 'name']),
-            'customers' => Customer::orderBy('name')->limit(500)->get(['id', 'name', 'phone']),
+            'customers' => Customer::orderBy('name')->limit(2000)->get(['id', 'name', 'phone', 'code', 'discount_percent']),
             'products' => $this->productQuery()->limit(60)->get(),
+            'pharmacy' => $pharmacy ? [
+                'loose_sizes' => $this->setting('loose_sizes', []),
+                'local_suppliers' => \App\Models\Supplier::orderByDesc('is_local')->orderBy('name')->get(['id', 'name', 'company', 'is_local']),
+                'country' => $this->setting('whatsapp_country_code', '92'),
+                'can_purchase' => auth()->user()->hasPermission('purchases.create'),
+            ] : null,
         ]);
     }
 
@@ -48,8 +56,10 @@ class PosController extends Controller
             'customer_id' => ['nullable', 'integer'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.product_id' => ['required', 'integer'],
-            'items.*.quantity' => ['required', 'numeric', 'min:0.01'],
+            'items.*.quantity' => ['required', 'numeric', 'min:0.0001'],
             'items.*.unit_price' => ['required', 'numeric', 'min:0'],
+            'items.*.mode' => ['nullable', 'in:pack,loose'],
+            'items.*.loose_qty' => ['nullable', 'numeric', 'min:0'],
             'discount' => ['nullable', 'numeric', 'min:0'],
             'payment_method' => ['required', 'in:cash,card,bank,mobile'],
             'paid_amount' => ['required', 'numeric', 'min:0'],
@@ -61,7 +71,7 @@ class PosController extends Controller
         }
 
         $sale = $sales->create($data + ['branch_id' => $this->branchId(), 'channel' => 'pos']);
-        $sale->load(['items.product:id,name,sku', 'customer:id,name,phone', 'user:id,name', 'branch:id,name,address,phone']);
+        $sale->load(['items.product:id,name,sku,potency', 'customer:id,name,phone', 'user:id,name', 'branch:id,name,address,phone']);
 
         return response()->json(['sale' => $sale]);
     }
@@ -73,7 +83,8 @@ class PosController extends Controller
         return Product::query()
             ->where('products.is_active', true)
             ->leftJoin('stocks', fn ($j) => $j->on('stocks.product_id', '=', 'products.id')->where('stocks.branch_id', '=', $branchId))
-            ->select('products.id', 'products.name', 'products.sku', 'products.barcode', 'products.price', 'products.tax_rate', 'products.image', 'products.category_id')
+            ->select('products.id', 'products.name', 'products.sku', 'products.barcode', 'products.price', 'products.tax_rate', 'products.image', 'products.category_id',
+                'products.potency', 'products.pack_size', 'products.loose_unit', 'products.loose_price', 'products.allow_loose', 'products.cost_price')
             ->selectRaw('COALESCE(stocks.quantity, 0) as stock')
             ->orderBy('products.name');
     }

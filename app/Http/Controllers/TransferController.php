@@ -61,9 +61,11 @@ class TransferController extends Controller
             ]);
             foreach ($data['items'] as $item) {
                 $transfer->items()->create(['product_id' => $item['product_id'], 'quantity' => $item['quantity']]);
-                $stock->move($item['product_id'], $transfer->from_branch_id, -$item['quantity'], 'transfer_out', $transfer->reference, $transfer);
-                $stock->move($item['product_id'], $transfer->to_branch_id, $item['quantity'], 'transfer_in', $transfer->reference, $transfer);
+                $out = $stock->move($item['product_id'], $transfer->from_branch_id, -$item['quantity'], 'transfer_out', $transfer->reference, $transfer);
+                $stock->move($item['product_id'], $transfer->to_branch_id, $item['quantity'], 'transfer_in', $transfer->reference, $transfer, batches: $out->batches ?? []);
             }
+
+            \App\Models\AuditLog::record('transfer.created', $transfer, "Transfer {$transfer->reference}", ['items' => count($data['items'])]);
 
             return $transfer;
         });

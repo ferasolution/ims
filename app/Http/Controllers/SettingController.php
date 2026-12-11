@@ -19,6 +19,7 @@ class SettingController extends Controller
             'plan' => $tenant->plan,
             'trialEndsAt' => $tenant->trial_ends_at?->toDateString(),
             'jewellery' => $tenant->isJewellery(),
+            'pharmacy' => $tenant->isPharmacy(),
             'branches' => \App\Models\Branch::orderBy('id')->get(['id', 'name', 'is_locked']),
         ]);
     }
@@ -55,8 +56,21 @@ class SettingController extends Controller
             'settings.default_wastage_value' => ['required', 'numeric', 'min:0'],
             'settings.old_gold_deduction_percent' => ['required', 'numeric', 'min:0', 'max:100'],
             'settings.invoice_terms' => ['nullable', 'string', 'max:1000'],
+        ] : [], $tenant->isPharmacy() ? [
+            'settings.currency_decimals' => ['required', 'integer', 'min:0', 'max:2'],
+            'settings.timezone' => ['required', 'timezone'],
+            'settings.visit_prefix' => ['required', 'alpha_dash', 'max:10'],
+            'settings.expiry_alert_days' => ['required', 'integer', 'min:1', 'max:730'],
+            'settings.doctor_share_percent' => ['required', 'numeric', 'min:0', 'max:100'],
+            'settings.counter_shop_percent' => ['required', 'numeric', 'min:0', 'max:100'],
+            'settings.whatsapp_country_code' => ['required', 'digits_between:1,4'],
+            'settings.shop_whatsapp' => ['nullable', 'string', 'max:30'],
+            'settings.loose_sizes' => ['array'],
+            'settings.loose_sizes.*.label' => ['required', 'string', 'max:20'],
+            'settings.loose_sizes.*.qty' => ['required', 'numeric', 'min:0.001'],
+            'settings.loose_sizes.*.unit' => ['required', 'in:ml,tab,g,drop,pill'],
         ] : []));
-        if ($tenant->isJewellery()) {
+        if ($tenant->isJewellery() || $tenant->isPharmacy()) {
             \App\Models\AuditLog::record('settings.updated', $tenant, 'Store settings changed', ['settings' => $data['settings'] ?? []]);
         }
 
