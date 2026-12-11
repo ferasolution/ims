@@ -49,7 +49,7 @@ class ExpenseController extends Controller
         ]);
         DB::transaction(function () use ($data, $accounts) {
             $e = Expense::create($data + ['user_id' => auth()->id()]);
-            $accounts->pay(null, (float) $data['amount'], 'expense', 'EXP-'.$e->id, $e, (int) $data['branch_id'], $data['category'].($data['description'] ? ': '.$data['description'] : ''), $data['expense_date'], (int) $data['account_id']);
+            $accounts->pay(null, (float) $data['amount'], 'expense', 'EXP-'.$e->id, $e, (int) $data['branch_id'], $data['category'].(! empty($data['description']) ? ': '.$data['description'] : ''), $data['expense_date'], (int) $data['account_id']);
         });
 
         return back()->with('success', 'Expense recorded.');
