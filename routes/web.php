@@ -9,6 +9,8 @@ Route::get('/', [Controllers\LandingController::class, 'index'])->name('home');
 Route::post('/deploy/refresh', [Controllers\DeployController::class, 'refresh'])->name('deploy.refresh');
 Route::get('/webhooks/whatsapp', [Controllers\WhatsAppWebhookController::class, 'verify'])->name('webhooks.whatsapp');
 Route::post('/webhooks/whatsapp', [Controllers\WhatsAppWebhookController::class, 'receive']);
+// old address of the Friends Homoeo Store account
+Route::get('/shifa-homoeo/{path?}', fn (?string $path = null) => redirect('/friends-homoeo/'.$path, 301))->where('path', '.*');
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [Controllers\Auth\LoginController::class, 'show'])->name('login');

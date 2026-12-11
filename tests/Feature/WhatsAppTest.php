@@ -20,7 +20,7 @@ class WhatsAppTest extends TestCase
 {
     use RefreshDatabase;
 
-    protected string $s = '/shifa-homoeo';
+    protected string $s = '/friends-homoeo';
 
     protected function setUp(): void
     {
@@ -41,7 +41,7 @@ class WhatsAppTest extends TestCase
 
     protected function login(): User
     {
-        $u = User::where('email', 'admin@shifahomoeo.com')->firstOrFail();
+        $u = User::where('email', 'admin@friendshomoeo.com')->firstOrFail();
         app(Tenancy::class)->set(null);
         $this->actingAs($u);
 

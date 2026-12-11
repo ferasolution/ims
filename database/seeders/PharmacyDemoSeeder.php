@@ -32,14 +32,14 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
- * "Shifa Homoeo Pharmacy & Clinic" - homoeopathic medicine shop with a clinic / dispensary.
- * Login: admin@shifahomoeo.com / Shifa@4271 (other demo staff use the same password).
+ * "Friends Homoeo Store" - homoeopathic medicine shop with a clinic / dispensary.
+ * Login: admin@friendshomoeo.com / Friends@4271 (other demo staff use the same password).
  */
 class PharmacyDemoSeeder extends Seeder
 {
-    public const SLUG = 'shifa-homoeo';
+    public const SLUG = 'friends-homoeo';
 
-    public const PASSWORD = 'Shifa@4271';
+    public const PASSWORD = 'Friends@4271';
 
     protected StockService $stock;
 
@@ -55,13 +55,13 @@ class PharmacyDemoSeeder extends Seeder
         foreach (Tenant::where('slug', self::SLUG)->get() as $old) {
             $old->delete();
         }
-        $emails = ['admin@shifahomoeo.com', 'manager@shifahomoeo.com', 'counter@shifahomoeo.com', 'dr.ahmed@shifahomoeo.com', 'dr.sana@shifahomoeo.com', 'clinic@shifahomoeo.com'];
+        $emails = ['admin@friendshomoeo.com', 'manager@friendshomoeo.com', 'counter@friendshomoeo.com', 'dr.ahmed@friendshomoeo.com', 'dr.sana@friendshomoeo.com', 'clinic@friendshomoeo.com'];
         User::whereIn('email', $emails)->delete();
 
         $res = app(TenantProvisioner::class)->provision(
-            ['name' => 'Shifa Homoeo Pharmacy & Clinic', 'slug' => self::SLUG, 'phone' => '0300-1234567', 'email' => 'info@shifahomoeo.com',
-                'address' => 'Shop 4, Main Boulevard, Gulberg, Lahore', 'branch_name' => 'Medicine Shop', 'clinic_name' => 'Clinic / Dispensary'],
-            ['name' => 'Abdul Basit', 'email' => 'admin@shifahomoeo.com', 'password' => self::PASSWORD, 'phone' => '0300-1234567'],
+            ['name' => 'Friends Homoeo Store', 'slug' => self::SLUG, 'phone' => '021-36611991', 'email' => 'info@friendshomoeo.com',
+                'address' => 'Shop # 6, 5C, Street # 1, Jinnah Women University, Opp. Matric Board Office, North Nazimabad, Karachi', 'branch_name' => 'Friends Homoeo Store', 'clinic_name' => 'Friends Clinic / Dispensary'],
+            ['name' => 'Abdul Basit', 'email' => 'admin@friendshomoeo.com', 'password' => self::PASSWORD, 'phone' => '0300-1234567'],
             Plan::where('slug', 'business')->first() ?? Plan::orderBy('sort')->first(),
             'active',
             'pharmacy',
@@ -82,11 +82,11 @@ class PharmacyDemoSeeder extends Seeder
         ])]);
 
         $mkUser = fn ($name, $email, $role, $branch) => User::create(['tenant_id' => $tenant->id, 'role_id' => $roles[$role]->id, 'branch_id' => $branch->id, 'name' => $name, 'email' => $email, 'password' => self::PASSWORD, 'phone' => '0321-'.mt_rand(1000000, 9999999)]);
-        $manager = $mkUser('Kamran Akhtar', 'manager@shifahomoeo.com', 'manager', $shop);
-        $cashier = $mkUser('Bilal Ahmed', 'counter@shifahomoeo.com', 'staff', $shop);
-        $drAhmedUser = $mkUser('Dr. Ahmed Raza', 'dr.ahmed@shifahomoeo.com', 'doctor', $clinic);
-        $drSanaUser = $mkUser('Dr. Sana Iqbal', 'dr.sana@shifahomoeo.com', 'doctor', $clinic);
-        $dispenser = $mkUser('Usman Ali', 'clinic@shifahomoeo.com', 'dispenser', $clinic);
+        $manager = $mkUser('Kamran Akhtar', 'manager@friendshomoeo.com', 'manager', $shop);
+        $cashier = $mkUser('Bilal Ahmed', 'counter@friendshomoeo.com', 'staff', $shop);
+        $drAhmedUser = $mkUser('Dr. Ahmed Raza', 'dr.ahmed@friendshomoeo.com', 'doctor', $clinic);
+        $drSanaUser = $mkUser('Dr. Sana Iqbal', 'dr.sana@friendshomoeo.com', 'doctor', $clinic);
+        $dispenser = $mkUser('Usman Ali', 'clinic@friendshomoeo.com', 'dispenser', $clinic);
 
         $drAhmed = Doctor::create(['user_id' => $drAhmedUser->id, 'name' => 'Dr. Ahmed Raza', 'qualification' => 'DHMS, RHMP', 'phone' => '0333-4455667', 'fee' => 600]);
         $drSana = Doctor::create(['user_id' => $drSanaUser->id, 'name' => 'Dr. Sana Iqbal', 'qualification' => 'DHMS', 'phone' => '0345-7788990', 'fee' => 500]);

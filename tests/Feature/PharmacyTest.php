@@ -23,17 +23,17 @@ class PharmacyTest extends TestCase
 
     protected User $owner;
 
-    protected string $s = '/shifa-homoeo';
+    protected string $s = '/friends-homoeo';
 
     protected function setUp(): void
     {
         parent::setUp();
         $this->seed(PlatformSeeder::class);
         $this->seed(PharmacyDemoSeeder::class);
-        $this->owner = User::where('email', 'admin@shifahomoeo.com')->firstOrFail();
+        $this->owner = User::where('email', 'admin@friendshomoeo.com')->firstOrFail();
     }
 
-    protected function as(string $email = 'admin@shifahomoeo.com'): User
+    protected function as(string $email = 'admin@friendshomoeo.com'): User
     {
         $u = User::where('email', $email)->firstOrFail();
         app(Tenancy::class)->set(null);
@@ -113,7 +113,7 @@ class PharmacyTest extends TestCase
 
     public function test_clinic_visit_split_and_fee_slip(): void
     {
-        $this->as('dr.ahmed@shifahomoeo.com');
+        $this->as('dr.ahmed@friendshomoeo.com');
         $this->tenantScope();
         $doctor = Doctor::where('name', 'Dr. Ahmed Raza')->first();
         $clinicId = \App\Models\Branch::where('kind', 'clinic')->value('id');
@@ -236,7 +236,7 @@ class PharmacyTest extends TestCase
 
     public function test_cashier_cannot_open_accounts_or_activity(): void
     {
-        $this->as('counter@shifahomoeo.com');
+        $this->as('counter@friendshomoeo.com');
         $this->get($this->s.'/pharmacy/accounts')->assertForbidden();
         $this->get($this->s.'/pharmacy/activity')->assertForbidden();
         $this->get($this->s.'/pos')->assertOk();
