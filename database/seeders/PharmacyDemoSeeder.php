@@ -59,9 +59,9 @@ class PharmacyDemoSeeder extends Seeder
         User::whereIn('email', $emails)->delete();
 
         $res = app(TenantProvisioner::class)->provision(
-            ['name' => 'Friends Homoeo Store', 'slug' => self::SLUG, 'phone' => '021-36611991', 'email' => 'info@friendshomoeo.com',
+            ['name' => 'Friends Homoeo Store', 'slug' => self::SLUG, 'phone' => '021-36611991', 'email' => 'tahahussain830.th@gmail.com',
                 'address' => 'Shop # 6, 5C, Street # 1, Jinnah Women University, Opp. Matric Board Office, North Nazimabad, Karachi', 'branch_name' => 'Friends Homoeo Store', 'clinic_name' => 'Friends Clinic / Dispensary'],
-            ['name' => 'Abdul Basit', 'email' => 'admin@friendshomoeo.com', 'password' => self::PASSWORD, 'phone' => '0300-1234567'],
+            ['name' => 'H/Dr. Taha Hussain', 'email' => 'admin@friendshomoeo.com', 'password' => self::PASSWORD, 'phone' => '0337-4000094'],
             Plan::where('slug', 'business')->first() ?? Plan::orderBy('sort')->first(),
             'active',
             'pharmacy',
@@ -94,7 +94,7 @@ class PharmacyDemoSeeder extends Seeder
         $accounts = Account::pluck('id', 'type');
         Account::where('type', 'cash')->update(['opening_balance' => 50000]);
         Account::where('type', 'bank')->update(['name' => 'Meezan Bank', 'account_no' => '0112-0104567890', 'opening_balance' => 400000]);
-        Partner::where('role', 'owner')->update(['name' => 'Abdul Basit', 'phone' => '0300-1234567']);
+        Partner::where('role', 'owner')->update(['name' => 'H/Dr. Taha Hussain', 'phone' => '0337-4000094']);
 
         $suppliers = [
             'bm' => Supplier::create(['company' => 'BM Homoeo Pharma', 'name' => 'Sales Office', 'phone' => '0300-1112233', 'address' => 'Lahore']),
@@ -288,7 +288,7 @@ class PharmacyDemoSeeder extends Seeder
         $ownerPartner = Partner::where('role', 'owner')->first();
         foreach ([[30, 50000], [3, 40000]] as [$d, $amt]) {
             $dr = Drawing::create(['partner_id' => $ownerPartner->id, 'account_id' => $accounts['bank'], 'user_id' => $owner->id, 'drawing_date' => now()->subDays($d)->toDateString(), 'amount' => $amt, 'note' => 'Owner household']);
-            $acc->pay(null, $amt, 'drawing', 'DRW-'.$dr->id, $dr, null, 'Drawing: Abdul Basit', now()->subDays($d), $accounts['bank'], $owner->id);
+            $acc->pay(null, $amt, 'drawing', 'DRW-'.$dr->id, $dr, null, 'Drawing: H/Dr. Taha Hussain', now()->subDays($d), $accounts['bank'], $owner->id);
         }
         // Move surplus cash to the bank every two weeks
         foreach ([45, 30, 15] as $d) {
