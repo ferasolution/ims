@@ -298,6 +298,28 @@ class PharmacyTest extends TestCase
         }
     }
 
+    public function test_transaction_reset_clears_test_bills_and_restores_stock(): void
+    {
+        $tid = $this->owner->tenant_id;
+        $DB = \Illuminate\Support\Facades\DB::class;
+        $opening = (float) $DB::table('stock_movements')->where('tenant_id', $tid)->where('type', 'opening')->sum('quantity');
+        $this->assertGreaterThan(0, $DB::table('sales')->where('tenant_id', $tid)->count());
+
+        app(\App\Services\Pharmacy\TransactionReset::class)->run($tid);
+
+        foreach (['sales', 'sale_returns', 'purchases', 'clinic_visits', 'account_entries', 'payments', 'transfers'] as $t) {
+            $this->assertSame(0, $DB::table($t)->where('tenant_id', $tid)->count(), $t);
+        }
+        $this->assertEqualsWithDelta($opening, (float) $DB::table('stocks')->where('tenant_id', $tid)->sum('quantity'), 0.01);
+        $this->assertEqualsWithDelta($opening, (float) $DB::table('product_batches')->where('tenant_id', $tid)->sum('quantity'), 0.01);
+        $this->assertGreaterThan(0, $DB::table('products')->where('tenant_id', $tid)->count());
+        $this->assertGreaterThan(0, $DB::table('customers')->where('tenant_id', $tid)->count());
+
+        $this->as();
+        $this->get($this->s.'/dashboard')->assertOk();
+        $this->get($this->s.'/pharmacy/reports/combined')->assertOk();
+    }
+
     public function test_market_purchase_expense_partners_and_write_off(): void
     {
         $this->as();

@@ -38,6 +38,10 @@ export default function Settings({ business, logo, settings, plan, trialEndsAt, 
                             <Input label="Purchase prefix" value={data.settings.purchase_prefix} onChange={(e) => set('purchase_prefix', e.target.value)} error={errors['settings.purchase_prefix']} />
                             <div />
                             <Input className="sm:col-span-3" label="Tagline (under the name on bills)" value={data.settings.tagline ?? ''} onChange={(e) => set('tagline', e.target.value)} placeholder="e.g. Whole Saler & Retailer" />
+                            <div className="sm:col-span-3">
+                                <label className="label">Terms & conditions on the bill (one per line)</label>
+                                <textarea className="input min-h-24" value={data.settings.receipt_terms ?? ''} onChange={(e) => set('receipt_terms', e.target.value)} placeholder={'Check cash and ensure quality & quantity before leaving.\nMedicine can be returned within 15 days with the bill.'} />
+                            </div>
                             <Input className="sm:col-span-3" label="Receipt footer" value={data.settings.receipt_footer ?? ''} onChange={(e) => set('receipt_footer', e.target.value)} />
                         </div>
                         <div className="mt-4"><Toggle checked={!!data.settings.low_stock_alerts} onChange={(v) => set('low_stock_alerts', v)} label="Show low stock alerts" /></div>

@@ -81,7 +81,7 @@ class SaleController extends Controller
     public function receipt(Sale $sale)
     {
         $this->guardBranch($sale->branch_id);
-        $sale->load(['items.product:id,name,sku,potency', 'customer:id,name,phone', 'branch:id,name,address,phone', 'user:id,name']);
+        $sale->load(['items.product:id,name,sku,potency', 'customer:id,name,phone,code,address', 'branch:id,name,address,phone', 'user:id,name']);
 
         $sale->setAttribute('customer_balance', \App\Models\Customer::ledgerBalance($sale->customer_id));
 

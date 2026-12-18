@@ -17,6 +17,7 @@ class Tenant extends Model
 
     public const DEFAULT_SETTINGS = [
         'tagline' => '',
+        'receipt_terms' => '',
         'wa_auto_invoice' => false,
         'wa_auto_visit' => true,
         'wa_auto_reminder' => true,

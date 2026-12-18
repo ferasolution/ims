@@ -39,6 +39,7 @@ class SettingController extends Controller
             'settings.purchase_prefix' => ['required', 'alpha_dash', 'max:10'],
             'settings.receipt_footer' => ['nullable', 'string', 'max:191'],
             'settings.tagline' => ['nullable', 'string', 'max:120'],
+            'settings.receipt_terms' => ['nullable', 'string', 'max:1000'],
             'settings.low_stock_alerts' => ['boolean'],
         ], $tenant->isJewellery() ? [
             'settings.currency_decimals' => ['required', 'integer', 'min:0', 'max:2'],

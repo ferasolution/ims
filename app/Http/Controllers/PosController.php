@@ -72,7 +72,7 @@ class PosController extends Controller
         }
 
         $sale = $sales->create($data + ['branch_id' => $this->branchId(), 'channel' => 'pos']);
-        $sale->load(['items.product:id,name,sku,potency', 'customer:id,name,phone', 'user:id,name', 'branch:id,name,address,phone']);
+        $sale->load(['items.product:id,name,sku,potency', 'customer:id,name,phone,code,address', 'user:id,name', 'branch:id,name,address,phone']);
         $sale->setAttribute('customer_balance', \App\Models\Customer::ledgerBalance($sale->customer_id));
         \App\Services\WhatsApp\AutoSender::sale($sale);
 
