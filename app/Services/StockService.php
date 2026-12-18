@@ -129,13 +129,16 @@ class StockService
         return $added;
     }
 
-    /** First-expiry-first-out consumption; returns the batches taken so transfers and returns can follow them. */
+    /**
+     * Oldest batch first: the batch that came in first is sold until it runs out, then the next one
+     * (same expiry date order when batches arrived together). Returns the batches taken so transfers and returns can follow them.
+     */
     protected function consumeBatches(int $productId, int $branchId, float $quantity, ?int $fromBatchId = null): array
     {
         $left = round($quantity, 4);
         $taken = [];
         $query = \App\Models\ProductBatch::where('product_id', $productId)->where('branch_id', $branchId)->where('quantity', '>', 0)->lockForUpdate();
-        $batches = $query->get()->sortBy(fn ($b) => [$fromBatchId && $b->id === $fromBatchId ? 0 : 1, $b->exp_date ? $b->exp_date->timestamp : PHP_INT_MAX, $b->id])->values();
+        $batches = $query->get()->sortBy(fn ($b) => [$fromBatchId && $b->id === $fromBatchId ? 0 : 1, $b->created_at?->timestamp ?? 0, $b->exp_date ? $b->exp_date->timestamp : PHP_INT_MAX, $b->id])->values();
 
         foreach ($batches as $b) {
             if ($left <= 0) {

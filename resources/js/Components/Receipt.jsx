@@ -32,6 +32,9 @@ export default function Receipt({ sale, tenant }) {
                         </span>
                         <span>{m(it.subtotal)}</span>
                     </div>
+                    {Number(it.discount_percent) > 0 && (
+                        <div className="flex justify-between pl-2 text-[11px] text-slate-600"><span>Discount {Number(it.discount_percent)}%</span><span>-{m(it.discount_amount)}</span></div>
+                    )}
                 </div>
             ))}
             <div className="my-2 border-t border-dashed border-slate-400" />
@@ -44,6 +47,15 @@ export default function Receipt({ sale, tenant }) {
             {Number(sale.change_amount) > 0 && <div className="flex justify-between font-bold"><span>Change</span><span>{m(sale.change_amount)}</span></div>}
             {Number(sale.grand_total) - Number(sale.paid_amount) > 0.001 && (
                 <div className="flex justify-between font-bold"><span>Balance due</span><span>{m(Number(sale.grand_total) - Number(sale.paid_amount))}</span></div>
+            )}
+            {pharmacy && (
+                <>
+                    <div className="my-2 border-t border-dashed border-slate-400" />
+                    <div className="flex justify-between font-bold">
+                        <span>Customer net balance</span>
+                        <span>{sale.customer && Number(sale.customer_balance) > 0.009 ? m(sale.customer_balance) : 'NIL'}</span>
+                    </div>
+                </>
             )}
             <div className="my-3 flex justify-center">
                 <QRCodeSVG value={`${sale.invoice_no}|${sale.grand_total}`} size={72} />

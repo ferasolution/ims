@@ -110,7 +110,7 @@ export default function Pos({ categories, customers, products: initial, pharmacy
                 if (Number(p.stock) <= inCart) return c;
             }
             if (found) return c.map((i) => (i.key === key ? { ...i, quantity: i.quantity + 1 } : i));
-            return [...c, { key, mode: 'pack', product_id: p.id, name: label(p), sku: p.sku, unit_price: Number(p.price), tax_rate: Number(p.tax_rate), stock: Number(p.stock), quantity: 1 }];
+            return [...c, { key, mode: 'pack', product_id: p.id, name: label(p), sku: p.sku, unit_price: Number(p.price), tax_rate: Number(p.tax_rate), stock: Number(p.stock), quantity: 1, disc: '', batch: p.batch ?? null }];
         });
     };
 
@@ -128,7 +128,7 @@ export default function Pos({ categories, customers, products: initial, pharmacy
                 return c;
             }
             if (found) return c.map((i) => (i.key === key ? { ...i, quantity: total } : i));
-            return [...c, { key, mode: 'loose', product_id: p.id, name: label(p), sku: p.sku, unit_price: Number(p.loose_price), tax_rate: Number(p.tax_rate), stock: Number(p.stock) * packSize, pack_size: packSize, loose_unit: p.loose_unit, quantity: n }];
+            return [...c, { key, mode: 'loose', product_id: p.id, name: label(p), sku: p.sku, unit_price: Number(p.loose_price), tax_rate: Number(p.tax_rate), stock: Number(p.stock) * packSize, pack_size: packSize, loose_unit: p.loose_unit, quantity: n, disc: '', batch: p.batch ?? null }];
         });
         setLooseFor(null);
         setLooseQty('');
@@ -162,17 +162,26 @@ export default function Pos({ categories, customers, products: initial, pharmacy
         }
     };
 
+    const lineGross = (i) => round2(i.quantity * i.unit_price);
+    const lineDisc = (i) => round2((lineGross(i) * Math.min(Number(i.disc) || 0, 100)) / 100);
+    const lineNet = (i) => round2(lineGross(i) - lineDisc(i));
+    const setDisc = (key, v) => setCart((c) => c.map((i) => (i.key === key ? { ...i, disc: v.replace(/[^0-9.]/g, '').slice(0, 5) } : i)));
+    const catName = (id) => categories.find((c) => c.id === id)?.name;
+    const shortDate = (d) => (d ? new Date(`${d}T00:00:00`).toLocaleDateString('en-GB', { month: 'short', year: '2-digit' }) : '');
+
     const totals = useMemo(() => {
         let subtotal = 0;
         let tax = 0;
+        let itemDisc = 0;
         cart.forEach((i) => {
-            const line = round2(i.quantity * i.unit_price);
+            const line = lineNet(i);
+            itemDisc += lineDisc(i);
             subtotal += line;
             tax += round2((line * i.tax_rate) / 100);
         });
         const raw = discType === 'percent' ? (subtotal * Math.min(Number(discount) || 0, 100)) / 100 : Number(discount) || 0;
         const disc = Math.min(round2(raw), subtotal + tax);
-        return { subtotal: round2(subtotal), tax: round2(tax), discount: round2(disc), total: round2(subtotal + tax - disc), items: cart.reduce((a, i) => a + (i.mode === 'loose' ? 1 : i.quantity), 0) };
+        return { subtotal: round2(subtotal), tax: round2(tax), discount: round2(disc), total: round2(subtotal + tax - disc), itemDisc: round2(itemDisc), items: cart.reduce((a, i) => a + (i.mode === 'loose' ? 1 : i.quantity), 0) };
     }, [cart, discount, discType]);
 
     const lookupCode = async (code) => {
@@ -223,8 +232,8 @@ export default function Pos({ categories, customers, products: initial, pharmacy
             const { data } = await axios.post(route('pos.store'), {
                 customer_id: customerId || null,
                 items: cart.filter((i) => i.quantity > 0).map((i) => (i.mode === 'loose'
-                    ? { product_id: i.product_id, mode: 'loose', loose_qty: i.quantity, quantity: Math.max(0.0001, i.quantity / i.pack_size), unit_price: i.unit_price }
-                    : { product_id: i.product_id, quantity: i.quantity, unit_price: i.unit_price })),
+                    ? { product_id: i.product_id, mode: 'loose', loose_qty: i.quantity, quantity: Math.max(0.0001, i.quantity / i.pack_size), unit_price: i.unit_price, discount_percent: Number(i.disc) || 0 }
+                    : { product_id: i.product_id, quantity: i.quantity, unit_price: i.unit_price, discount_percent: Number(i.disc) || 0 })),
                 discount: totals.discount,
                 payment_method: method,
                 paid_amount: Number(tendered) || 0,
@@ -289,6 +298,15 @@ export default function Pos({ categories, customers, products: initial, pharmacy
                         )}
                     </div>
 
+                    {categories.length > 12 ? (
+                        <div className="mt-3 flex items-center gap-2">
+                            <select className="input max-w-sm" value={category} onChange={(e) => setCategory(e.target.value)}>
+                                <option value="">All categories ({categories.length})</option>
+                                {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                            </select>
+                            {category && <button className="text-sm text-brand-600" onClick={() => setCategory('')}>Clear</button>}
+                        </div>
+                    ) : (
                     <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
                         {[{ id: '', name: 'All' }, ...categories].map((c) => (
                             <button
@@ -303,40 +321,40 @@ export default function Pos({ categories, customers, products: initial, pharmacy
                             </button>
                         ))}
                     </div>
+                    )}
 
-                    <div className="mt-3 grid min-h-0 flex-1 auto-rows-min grid-cols-2 gap-3 overflow-y-auto pb-4 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+                    <div className="mt-3 min-h-0 flex-1 overflow-y-auto rounded-xl border border-slate-200 bg-white pb-1 shadow-xs">
+                        <div className="sticky top-0 z-10 grid grid-cols-12 gap-3 border-b border-slate-100 bg-slate-50 px-4 py-2 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
+                            <div className="col-span-6">Item & details</div>
+                            <div className="col-span-2 text-right">Price</div>
+                            <div className="col-span-2 text-right">Stock</div>
+                            <div className="col-span-2" />
+                        </div>
                         {products.map((p) => {
                             const out = Number(p.stock) <= 0;
                             return (
-                                <div key={p.id} className="relative">
-                                <button
-                                    onClick={() => !out && add(p)}
-                                    disabled={out}
-                                    className={cx(
-                                        'group flex w-full flex-col rounded-xl border bg-white p-3 text-left shadow-xs transition',
-                                        out ? 'cursor-not-allowed border-slate-200 opacity-50' : 'border-slate-200 hover:-translate-y-0.5 hover:border-brand-400 hover:shadow-md',
-                                    )}
-                                >
-                                    <div className={cx('mb-2 grid place-items-center rounded-lg bg-slate-50', pharmacy ? 'h-10' : 'h-16')}>
-                                        {p.image ? <img src={`/uploads/${p.image}`} className="h-14 object-contain" alt="" /> : <Package className="h-7 w-7 text-slate-300 group-hover:text-brand-400" />}
+                                <div key={p.id} onClick={() => !out && add(p)} className={cx('grid cursor-pointer grid-cols-12 items-center gap-3 border-b border-slate-100 px-4 py-2.5 last:border-0', out ? 'cursor-not-allowed opacity-50' : 'hover:bg-brand-50/60')}>
+                                    <div className="col-span-6 min-w-0">
+                                        <div className="truncate text-sm font-semibold text-slate-800">{p.name}{p.potency && <span className="ml-1 rounded bg-violet-50 px-1 text-xs font-semibold text-violet-700">{p.potency}</span>}</div>
+                                        <div className="mt-0.5 flex flex-wrap gap-x-3 text-xs text-slate-500">
+                                            {catName(p.category_id) && <span>{catName(p.category_id)}</span>}
+                                            <span className="font-mono">{p.barcode || p.sku}</span>
+                                            {p.batch && <span className="text-emerald-700">Batch {p.batch.no}{p.batch.exp ? ` · Exp ${shortDate(p.batch.exp)}` : ''}{p.batch.count > 1 ? ` (+${p.batch.count - 1} more)` : ''}</span>}
+                                        </div>
                                     </div>
-                                    <div className="line-clamp-2 min-h-[2.5rem] text-sm font-medium text-slate-800">{p.name}{p.potency && <span className="ml-1 rounded bg-violet-50 px-1 text-xs font-semibold text-violet-700">{p.potency}</span>}</div>
-                                    <div className="mt-1 flex items-center justify-between">
-                                        <span className="font-bold text-brand-700">{fmt(p.price)}</span>
-                                        <span className={cx('text-xs', out ? 'text-rose-600' : Number(p.stock) < 10 ? 'text-amber-600' : 'text-slate-400')}>
-                                            {out ? 'Out' : `${qty(p.stock)} left`}
-                                        </span>
+                                    <div className="col-span-2 text-right text-sm font-bold text-brand-700">{fmt(p.price)}</div>
+                                    <div className={cx('col-span-2 text-right text-sm', out ? 'text-rose-600' : Number(p.stock) < 5 ? 'text-amber-600' : 'text-slate-600')}>{out ? 'Out' : qty(p.stock)}</div>
+                                    <div className="col-span-2 flex justify-end">
+                                        {pharmacy && p.allow_loose && !out && (
+                                            <button onClick={(e) => { e.stopPropagation(); setLooseFor(p); setLooseQty(''); }} className="flex items-center gap-1 rounded-full bg-sky-600 px-2 py-0.5 text-[11px] font-semibold text-white hover:bg-sky-700">
+                                                <Droplets className="h-3 w-3" /> Loose
+                                            </button>
+                                        )}
                                     </div>
-                                </button>
-                                {pharmacy && p.allow_loose && !out && (
-                                    <button onClick={() => { setLooseFor(p); setLooseQty(''); }} className="absolute top-2 right-2 flex items-center gap-1 rounded-full bg-sky-600 px-2 py-0.5 text-[11px] font-semibold text-white shadow hover:bg-sky-700">
-                                        <Droplets className="h-3 w-3" /> Loose
-                                    </button>
-                                )}
                                 </div>
                             );
                         })}
-                        {!products.length && <div className="col-span-full py-16 text-center text-slate-500">No products match.</div>}
+                        {!products.length && <div className="py-16 text-center text-slate-500">No products match.</div>}
                     </div>
                 </section>
 
@@ -373,6 +391,15 @@ export default function Pos({ categories, customers, products: initial, pharmacy
                                                 {i.mode === 'loose' && <span className="mr-1 rounded bg-sky-50 px-1 font-semibold text-sky-700">Loose {qty(i.quantity)} {i.loose_unit}</span>}
                                                 {fmt(i.unit_price)}{i.mode === 'loose' ? `/${i.loose_unit}` : ''} {i.tax_rate > 0 && <span className="text-slate-400">+ tax</span>}
                                             </div>
+                                            {i.batch && <div className="text-[11px] text-emerald-700">Batch {i.batch.no}{i.batch.exp ? ` · Exp ${shortDate(i.batch.exp)}` : ''}</div>}
+                                            <div className="mt-1 flex items-center gap-1 text-xs">
+                                                <span className="text-slate-500">Disc</span>
+                                                <div className="relative">
+                                                    <input className="w-14 rounded border border-slate-300 py-0.5 pr-4 pl-1.5 text-right text-xs" placeholder="0" value={i.disc} onChange={(e) => setDisc(i.key, e.target.value)} />
+                                                    <span className="pointer-events-none absolute top-0.5 right-1 text-slate-400">%</span>
+                                                </div>
+                                                {lineDisc(i) > 0 && <span className="font-semibold text-emerald-700">-{fmt(lineDisc(i))}</span>}
+                                            </div>
                                         </div>
                                         <div className="flex items-center rounded-lg border border-slate-200">
                                             <button className="p-1.5 text-slate-500 hover:text-slate-800" onClick={() => setQty(i.key, i.quantity - (i.mode === 'loose' ? 5 : 1))}>
@@ -387,7 +414,10 @@ export default function Pos({ categories, customers, products: initial, pharmacy
                                                 <Plus className="h-3.5 w-3.5" />
                                             </button>
                                         </div>
-                                        <div className="w-20 text-right text-sm font-semibold text-slate-800">{fmt(i.quantity * i.unit_price)}</div>
+                                        <div className="w-20 text-right text-sm font-semibold text-slate-800">
+                                            {lineDisc(i) > 0 && <div className="text-[11px] font-normal text-slate-400 line-through">{fmt(lineGross(i))}</div>}
+                                            {fmt(lineNet(i))}
+                                        </div>
                                         <button className="text-slate-300 hover:text-rose-500" onClick={() => remove(i.key)}>
                                             <Trash2 className="h-4 w-4" />
                                         </button>
@@ -401,6 +431,7 @@ export default function Pos({ categories, customers, products: initial, pharmacy
                         <div className="space-y-1.5 text-sm">
                             <div className="flex justify-between text-slate-600"><span>Items</span><span>{qty(totals.items)}</span></div>
                             <div className="flex justify-between text-slate-600"><span>Subtotal</span><span>{fmt(totals.subtotal)}</span></div>
+                            {totals.itemDisc > 0 && <div className="flex justify-between text-xs text-emerald-700"><span>Item discounts (included)</span><span>-{fmt(totals.itemDisc)}</span></div>}
                             <div className="flex justify-between text-slate-600"><span>Sales tax</span><span>{fmt(totals.tax)}</span></div>
                             <div className="flex items-center justify-between gap-2 text-slate-600">
                                 <span className="flex items-center gap-1"><Percent className="h-3.5 w-3.5" /> Discount{autoFilled && <span className="rounded bg-emerald-50 px-1 text-xs font-semibold text-emerald-700">customer</span>}</span>

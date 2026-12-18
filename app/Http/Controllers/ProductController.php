@@ -152,11 +152,12 @@ class ProductController extends Controller
         $products = Product::query()
             ->where('products.is_active', true)
             ->leftJoin('stocks', fn ($j) => $j->on('stocks.product_id', '=', 'products.id')->where('stocks.branch_id', '=', $branchId))
-            ->select('products.id', 'products.name', 'products.sku', 'products.barcode', 'products.price', 'products.cost_price', 'products.tax_rate')
+            ->select('products.id', 'products.name', 'products.sku', 'products.barcode', 'products.barcode_type', 'products.price', 'products.cost_price', 'products.tax_rate')
             ->selectRaw('COALESCE(stocks.quantity, 0) as stock')
             ->when($q !== '', fn ($query) => $query->search($q))
+            ->when($q !== '', fn ($query) => $query->orderByRaw('CASE WHEN products.barcode = ? OR products.sku = ? THEN 0 ELSE 1 END', [$q, $q]))
             ->orderBy('products.name')
-            ->limit(15)
+            ->limit($request->integer('limit') > 0 ? min(50, $request->integer('limit')) : 15)
             ->get();
 
         return response()->json(['products' => $products]);
@@ -166,7 +167,7 @@ class ProductController extends Controller
     {
         $ids = array_filter(explode(',', (string) $request->query('ids')));
         $products = Product::query()
-            ->when($ids, fn ($q) => $q->whereIn('id', $ids))
+            ->when($ids, fn ($q) => $q->whereIn('id', $ids), fn ($q) => $q->whereRaw('1 = 0')) // nothing preselected: start with an empty print list
             ->where('is_active', true)
             ->orderBy('name')
             ->limit(200)

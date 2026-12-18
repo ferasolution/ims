@@ -12,4 +12,18 @@ class Customer extends Model
     protected $guarded = [];
 
     protected $casts = ['discount_percent' => 'float'];
+
+    /** Net amount the customer owes across the whole ledger: invoices minus payments and returns. 0 = clear. */
+    public static function ledgerBalance(?int $id): ?float
+    {
+        if (! $id) {
+            return null;
+        }
+        $saleIds = \App\Models\Sale::where('customer_id', $id)->pluck('id');
+        $billed = (float) \App\Models\Sale::whereIn('id', $saleIds)->sum('grand_total');
+        $paid = (float) \App\Models\Payment::where('payable_type', \App\Models\Sale::class)->whereIn('payable_id', $saleIds)->sum('amount');
+        $returned = (float) \App\Models\SaleReturn::whereIn('sale_id', $saleIds)->sum('total');
+
+        return round($billed - $paid - $returned, 2);
+    }
 }

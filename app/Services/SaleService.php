@@ -42,18 +42,22 @@ class SaleService
                     $looseQty = round((float) ($item['loose_qty'] ?? $item['quantity']), 3);
                     $qty = round($looseQty / $product->pack_size, 4);
                     $price = round((float) ($item['unit_price'] ?? $product->loose_price), 2);
-                    $lineSub = round($looseQty * $price, 2);
+                    $gross = round($looseQty * $price, 2);
                 } else {
                     $qty = round((float) $item['quantity'], 4);
                     $price = round((float) ($item['unit_price'] ?? $product->price), 2);
-                    $lineSub = round($qty * $price, 2);
+                    $gross = round($qty * $price, 2);
                 }
+                $discPct = min(100, max(0, round((float) ($item['discount_percent'] ?? 0), 2)));
+                $discAmt = round($gross * $discPct / 100, 2);
+                $lineSub = round($gross - $discAmt, 2);
                 $lineTax = round($lineSub * $product->tax_rate / 100, 2);
                 $subtotal += $lineSub;
                 $tax += $lineTax;
                 $cost += round($qty * $product->cost_price, 2);
                 $lines[] = [
                     'product_id' => $product->id, 'quantity' => $qty, 'unit_price' => $price,
+                    'discount_percent' => $discPct, 'discount_amount' => $discAmt,
                     'cost_price' => $product->cost_price, 'tax_rate' => $product->tax_rate,
                     'tax_amount' => $lineTax, 'subtotal' => $lineSub,
                     'sale_mode' => $loose ? 'loose' : 'pack',

@@ -74,7 +74,7 @@ export default function SaleShow({ sale }) {
                         )}
                     </div>
                     <Table className="-mx-5 mt-6">
-                        <thead className="bg-slate-50/70"><tr><th className="th">Item</th><th className="th text-right">Qty</th><th className="th text-right">Price</th><th className="th text-right">Tax</th><th className="th text-right">Amount</th></tr></thead>
+                        <thead className="bg-slate-50/70"><tr><th className="th">Item</th><th className="th text-right">Qty</th><th className="th text-right">Price</th><th className="th text-right">Disc</th><th className="th text-right">Tax</th><th className="th text-right">Amount</th></tr></thead>
                         <tbody className="divide-y divide-slate-100">
                             {sale.items.map((i) => (
                                 <tr key={i.id}>
@@ -85,6 +85,7 @@ export default function SaleShow({ sale }) {
                                     </td>
                                     <td className="td text-right">{i.sale_mode === 'loose' ? `${qty(i.loose_qty)} ${i.loose_unit ?? ''}` : qty(i.quantity)}</td>
                                     <td className="td text-right">{fmt(i.unit_price)}{i.sale_mode === 'loose' ? `/${i.loose_unit ?? ''}` : ''}</td>
+                                    <td className="td text-right text-emerald-700">{Number(i.discount_percent) > 0 ? <>{Number(i.discount_percent)}%<div className="text-[11px]">-{fmt(i.discount_amount)}</div></> : '-'}</td>
                                     <td className="td text-right text-slate-500">{fmt(i.tax_amount)}</td>
                                     <td className="td text-right font-semibold">{fmt(i.subtotal)}</td>
                                 </tr>
@@ -98,6 +99,7 @@ export default function SaleShow({ sale }) {
                         <div className="flex justify-between border-t border-slate-200 pt-2 text-base font-bold"><span>Total</span><span>{fmt(sale.grand_total)}</span></div>
                         <div className="flex justify-between"><span className="text-slate-600">Paid</span><span>{fmt(sale.paid_amount)}</span></div>
                         {due > 0 && <div className="flex justify-between font-semibold text-rose-600"><span>Balance due</span><span>{fmt(due)}</span></div>}
+                        {pharmacy && <div className="flex justify-between border-t border-slate-200 pt-2 font-bold"><span>Customer net balance</span><span>{sale.customer && Number(sale.customer_balance) > 0.009 ? fmt(sale.customer_balance) : 'NIL'}</span></div>}
                     </div>
                     {sale.notes && <p className="mt-6 text-sm text-slate-600"><strong>Notes:</strong> {sale.notes}</p>}
                     <p className="mt-8 border-t border-slate-100 pt-4 text-center text-xs text-slate-500">{tenant.settings.receipt_footer}</p>

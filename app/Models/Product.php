@@ -72,7 +72,7 @@ class Product extends Model
             $q->where('products.name', 'like', "%{$term}%")
                 ->orWhere('products.sku', 'like', "%{$term}%")
                 ->orWhere('products.potency', 'like', "%{$term}%")
-                ->orWhere('products.barcode', $term);
+                ->orWhere('products.barcode', 'like', "%{$term}%");
         });
     }
 }

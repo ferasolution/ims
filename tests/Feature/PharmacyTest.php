@@ -211,6 +211,66 @@ class PharmacyTest extends TestCase
         $this->assertEqualsWithDelta($clinicBefore + 2, (float) ProductBatch::where('product_id', $product->id)->where('branch_id', $clinicId)->sum('quantity'), 0.001);
     }
 
+    public function test_item_discount_net_balance_oldest_batch_and_catalog_import(): void
+    {
+        $this->as();
+        $this->tenantScope();
+        $shopId = $this->owner->branch_id;
+        $tenantId = $this->owner->tenant_id;
+        $product = Product::whereHas('stocks', fn ($q) => $q->where('branch_id', $shopId)->where('quantity', '>', 3))->where('price', '>', 0)->firstOrFail();
+
+        // two batches: the older one (no expiry) must be sold first
+        ProductBatch::where('product_id', $product->id)->where('branch_id', $shopId)->update(['created_at' => now()->subDays(30)]);
+        $stockNow = (float) Stock::where('product_id', $product->id)->where('branch_id', $shopId)->value('quantity');
+        app(\App\Services\StockService::class)->move($product->id, $shopId, 5, 'purchase', 'TEST', batches: [['batch_no' => 'NEWER', 'exp_date' => now()->addMonths(2)->toDateString(), 'qty' => 5]]);
+        $oldest = ProductBatch::where('product_id', $product->id)->where('branch_id', $shopId)->where('quantity', '>', 0)->orderBy('created_at')->orderBy('id')->first();
+        $customer = Customer::create(['name' => 'Ledger Customer', 'phone' => '0300-9998887']);
+        app(Tenancy::class)->set(null);
+
+        $res = $this->postJson($this->s.'/pos', [
+            'customer_id' => $customer->id,
+            'items' => [['product_id' => $product->id, 'quantity' => 2, 'unit_price' => $product->price, 'discount_percent' => 10]],
+            'payment_method' => 'cash', 'paid_amount' => 0,
+        ])->assertOk();
+
+        $gross = round(2 * $product->price, 2);
+        $net = round($gross * 0.9, 2);
+        $this->assertEqualsWithDelta($net, $res->json('sale.grand_total'), 0.01);
+        $this->assertEqualsWithDelta($net, $res->json('sale.customer_balance'), 0.01);
+        $this->tenantScope();
+        $item = \App\Models\SaleItem::where('sale_id', $res->json('sale.id'))->first();
+        $this->assertEquals(10, $item->discount_percent);
+        $this->assertEqualsWithDelta($gross - $net, $item->discount_amount, 0.01);
+        $this->assertSame($oldest->batch_no, $item->batch_info[0]['batch_no']);
+        $this->assertNotSame('NEWER', $item->batch_info[0]['batch_no']);
+        $this->assertNull(Customer::ledgerBalance(null));
+        app(Tenancy::class)->set(null);
+
+        $this->get($this->s.'/sales/'.$res->json('sale.id'))->assertOk();
+        $this->get($this->s.'/sales/'.$res->json('sale.id').'/receipt')->assertOk();
+        $this->get($this->s.'/pos/lookup?q='.urlencode(substr($product->name, 0, 5)))->assertOk()->assertJsonStructure(['products' => [['id', 'batch']]]);
+        $this->get($this->s.'/products/search?q='.urlencode($product->sku).'&limit=30')->assertOk()->assertJsonPath('products.0.id', $product->id);
+        $this->get($this->s.'/products/labels')->assertOk();
+
+        // catalog import from the client's Excel data
+        $rows = [
+            ['c' => 'MK.RU 30 30ML', 'n' => 'MK.RU ARNICA MONTANA 30 30ML', 'p' => 250, 'q' => 3, 'm' => 1],
+            ['c' => 'MK.RU 30 30ML', 'n' => 'MK.RU BELLADONNA 30 30ML', 'p' => 250, 'q' => 0, 'm' => 1],
+            ['c' => 'WS.DA', 'n' => 'WS.DA ALFALFA TONIC 450ML', 'p' => 1200, 'q' => 2, 'm' => 0],
+        ];
+        $r = app(\App\Services\Pharmacy\CatalogImporter::class)->import($tenantId, $rows, 'TT');
+        $this->assertSame(3, $r['products']);
+        $this->assertSame(2, $r['with_stock']);
+        $this->tenantScope();
+        $arnica = Product::where('sku', 'TT-00001')->firstOrFail();
+        $this->assertSame('MK.RU 30 30ML', $arnica->category->name);
+        $this->assertEquals(3, $arnica->reorder_quantity);
+        $this->assertEquals(3, (float) Stock::where('product_id', $arnica->id)->value('quantity'));
+        $this->assertEquals(3, (float) ProductBatch::where('product_id', $arnica->id)->sum('quantity'));
+        $this->assertTrue(is_file(database_path('data/friends-products.json.gz')));
+        $this->assertGreaterThan(10000, count(\App\Services\Pharmacy\CatalogImporter::load(database_path('data/friends-products.json.gz'))));
+    }
+
     public function test_market_purchase_expense_partners_and_write_off(): void
     {
         $this->as();

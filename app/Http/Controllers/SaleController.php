@@ -73,6 +73,8 @@ class SaleController extends Controller
         $this->guardBranch($sale->branch_id);
         $sale->load(['items.product:id,name,sku,potency', 'customer', 'branch:id,name,address,phone,email', 'user:id,name', 'payments.user:id,name', 'returns.items.product:id,name', 'doctor:id,name']);
 
+        $sale->setAttribute('customer_balance', \App\Models\Customer::ledgerBalance($sale->customer_id));
+
         return Inertia::render('Sales/Show', ['sale' => $sale]);
     }
 
@@ -80,6 +82,8 @@ class SaleController extends Controller
     {
         $this->guardBranch($sale->branch_id);
         $sale->load(['items.product:id,name,sku,potency', 'customer:id,name,phone', 'branch:id,name,address,phone', 'user:id,name']);
+
+        $sale->setAttribute('customer_balance', \App\Models\Customer::ledgerBalance($sale->customer_id));
 
         return Inertia::render('Sales/Receipt', ['sale' => $sale]);
     }

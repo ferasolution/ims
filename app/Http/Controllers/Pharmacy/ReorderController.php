@@ -18,6 +18,8 @@ class ReorderController extends Controller
         $rows = Product::query()->where('products.is_active', true)
             ->leftJoin('stocks', fn ($j) => $j->on('stocks.product_id', '=', 'products.id')->where('stocks.branch_id', '=', $branchId))
             ->whereRaw('COALESCE(stocks.quantity,0) <= products.alert_quantity')
+            // only items this shop actually keeps (stocked before, or a reorder quantity is set), not the whole catalogue
+            ->where(fn ($q) => $q->whereNotNull('stocks.id')->orWhere('products.reorder_quantity', '>', 0))
             ->select('products.id', 'products.name', 'products.potency', 'products.sku', 'products.alert_quantity', 'products.reorder_quantity', 'products.cost_price', 'products.supplier_id', 'products.unit_id')
             ->selectRaw('COALESCE(stocks.quantity,0) as stock')
             ->with('unit:id,short_name')

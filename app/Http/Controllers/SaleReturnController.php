@@ -71,7 +71,8 @@ class SaleReturnController extends Controller
                 if ($line['quantity'] > $available) {
                     throw ValidationException::withMessages(['items' => "You can return at most {$available} of this item."]);
                 }
-                $unit = round($item->unit_price * (1 + $item->tax_rate / 100), 2);
+                // what the customer actually paid per unit (after line discount, incl. tax; works for loose lines too)
+                $unit = $item->quantity > 0 ? round(($item->subtotal + $item->tax_amount) / $item->quantity, 2) : 0;
                 $sub = round($unit * $line['quantity'], 2);
                 $total += $sub;
 

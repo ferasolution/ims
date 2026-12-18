@@ -217,6 +217,7 @@ class ClinicController extends Controller
             ->select('products.id', 'products.name', 'products.potency', 'products.form', 'products.sku', 'products.barcode', 'products.price',
                 'products.pack_size', 'products.loose_unit', 'products.loose_price', 'products.allow_loose')
             ->selectRaw('COALESCE(stocks.quantity, 0) as stock')
-            ->orderBy('products.name')->limit(1500)->get()->all();
+            ->where('stocks.quantity', '>', 0) // the clinic dispenses only what is in its own stock
+            ->orderBy('products.name')->limit(3000)->get()->all();
     }
 }
