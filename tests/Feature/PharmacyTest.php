@@ -271,6 +271,33 @@ class PharmacyTest extends TestCase
         $this->assertGreaterThan(10000, count(\App\Services\Pharmacy\CatalogImporter::load(database_path('data/friends-products.json.gz'))));
     }
 
+    public function test_demo_data_removal_keeps_only_client_catalog(): void
+    {
+        $tenantId = $this->owner->tenant_id;
+        app(\App\Services\Pharmacy\CatalogImporter::class)->import($tenantId, [
+            ['c' => 'MK.RU 30 30ML', 'n' => 'MK.RU ARNICA MONTANA 30 30ML', 'p' => 250, 'q' => 3, 'm' => 1],
+            ['c' => 'WS.DA', 'n' => 'WS.DA ALFALFA TONIC 450ML', 'p' => 1200, 'q' => 0, 'm' => 0],
+        ], 'FH');
+        $this->assertGreaterThan(0, \Illuminate\Support\Facades\DB::table('sales')->where('tenant_id', $tenantId)->count());
+
+        (require database_path('migrations/2026_12_19_000004_friends_remove_demo_data.php'))->up();
+
+        $this->assertSame(2, \Illuminate\Support\Facades\DB::table('products')->where('tenant_id', $tenantId)->count());
+        $this->assertSame(0, \Illuminate\Support\Facades\DB::table('products')->where('tenant_id', $tenantId)->where('sku', 'not like', 'FH-%')->count());
+        $this->assertSame(2, \Illuminate\Support\Facades\DB::table('categories')->where('tenant_id', $tenantId)->count());
+        foreach (['sales', 'purchases', 'clinic_visits', 'account_entries', 'expenses', 'customers', 'suppliers'] as $t) {
+            $this->assertSame(0, \Illuminate\Support\Facades\DB::table($t)->where('tenant_id', $tenantId)->count(), $t);
+        }
+        $this->assertEquals(3, (float) \Illuminate\Support\Facades\DB::table('stocks')->where('tenant_id', $tenantId)->sum('quantity'));
+        $this->assertEquals(3, (float) \Illuminate\Support\Facades\DB::table('product_batches')->where('tenant_id', $tenantId)->sum('quantity'));
+        $this->assertGreaterThan(0, \Illuminate\Support\Facades\DB::table('users')->where('tenant_id', $tenantId)->count());
+
+        $this->as();
+        foreach (['/dashboard', '/pos', '/products', '/sales', '/pharmacy/clinic', '/pharmacy/clinic/desk', '/pharmacy/accounts', '/pharmacy/reports/combined', '/pharmacy/reports/growth', '/pharmacy/batches', '/pharmacy/reorder'] as $u) {
+            $this->get($this->s.$u)->assertOk();
+        }
+    }
+
     public function test_market_purchase_expense_partners_and_write_off(): void
     {
         $this->as();
