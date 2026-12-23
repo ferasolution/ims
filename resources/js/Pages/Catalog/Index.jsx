@@ -48,7 +48,7 @@ export default function CatalogIndex({ type, items }) {
                             <tr>
                                 <th className="th">Name</th>
                                 <th className="th">{isUnit ? 'Short name' : 'Description'}</th>
-                                {isCat && <th className="th text-right">Discount</th>}
+                                {isCat && <th className="th text-right">Purchase disc.</th>}
                                 <th className="th text-right">Products</th>
                                 <th className="th text-right">Actions</th>
                             </tr>
@@ -82,8 +82,8 @@ export default function CatalogIndex({ type, items }) {
                         <Input label="Description" value={form.data.description} onChange={(e) => form.setData('description', e.target.value)} error={form.errors.description} />
                     )}
                     {isCat && (
-                        <Input label="Discount on all items of this category (%)" value={form.data.discount_percent} onChange={(e) => form.setData('discount_percent', e.target.value.replace(/[^0-9.]/g, ''))} error={form.errors.discount_percent}
-                            hint="Applied automatically to every item of this category at the counter. The cashier can still change it on a bill. 0 = no discount." />
+                        <Input label="Purchase discount on this category (%)" value={form.data.discount_percent} onChange={(e) => form.setData('discount_percent', e.target.value.replace(/[^0-9.]/g, ''))} error={form.errors.discount_percent}
+                            hint="The discount you get when buying. Cost price of every item in this category = sale price minus this %. Example: Rs 1,000 at 35% = cost Rs 650. Saving applies it to all items now, and to new items added later." />
                     )}
                     <div className="flex justify-end gap-2 pt-2">
                         <Button variant="secondary" onClick={() => setEditing(null)}>Cancel</Button>

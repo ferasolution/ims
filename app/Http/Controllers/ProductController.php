@@ -249,6 +249,13 @@ class ProductController extends Controller
         $data['reorder_quantity'] = $data['reorder_quantity'] ?? 0;
         $data['barcode'] = $data['barcode'] ?: $data['sku'];
         $data['is_active'] = $request->boolean('is_active', true);
+        // category purchase discount fills the cost when it is left at 0
+        if ((float) ($data['cost_price'] ?? 0) <= 0 && ! empty($data['category_id'])) {
+            $pct = (float) \App\Models\Category::whereKey($data['category_id'])->value('discount_percent');
+            if ($pct > 0) {
+                $data['cost_price'] = round((float) $data['price'] * (1 - $pct / 100), 2);
+            }
+        }
 
         return $data;
     }

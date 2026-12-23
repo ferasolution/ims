@@ -45,11 +45,14 @@ class CatalogController extends Controller
         $data = $this->validated($request, $type);
         if ($type === 'categories') {
             $data['discount_percent'] = round((float) ($data['discount_percent'] ?? 0), 2);
-            if ((float) $item->discount_percent !== (float) $data['discount_percent']) {
-                \App\Models\AuditLog::record('category.discount', $item, "Category {$item->name} discount {$item->discount_percent}% -> {$data['discount_percent']}%");
-            }
         }
         $item->update($data);
+        if ($type === 'categories' && $data['discount_percent'] > 0) {
+            $n = self::applyPurchaseDiscount($item->id, $data['discount_percent']);
+            \App\Models\AuditLog::record('category.discount', $item, "Category {$item->name}: purchase discount {$data['discount_percent']}%, cost set on {$n} items");
+
+            return back()->with('success', "Saved. Cost price of {$n} items set to sale price minus {$data['discount_percent']}%.");
+        }
 
         return back()->with('success', 'Saved.');
     }
@@ -67,5 +70,13 @@ class CatalogController extends Controller
             ? $request->validate(['name' => ['required', 'string', 'max:100'], 'short_name' => ['required', 'string', 'max:20']])
             : $request->validate(['name' => ['required', 'string', 'max:100'], 'description' => ['nullable', 'string', 'max:191']]
                 + ($type === 'categories' ? ['discount_percent' => ['nullable', 'numeric', 'min:0', 'max:100']] : []));
+    }
+
+    /** Purchase discount: cost price of every item in the category = sale price minus the %. */
+    public static function applyPurchaseDiscount(int $categoryId, float $pct): int
+    {
+        $factor = max(0, 1 - $pct / 100);
+
+        return \App\Models\Product::where('category_id', $categoryId)->update(['cost_price' => \Illuminate\Support\Facades\DB::raw('ROUND(price * '.$factor.', 2)')]);
     }
 }

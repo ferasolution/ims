@@ -167,6 +167,8 @@ Route::middleware(['auth', 'tenant'])
         Route::middleware('can:stock.view')->group(function () {
             Route::get('/stock', [Controllers\StockController::class, 'index'])->name('stock.index');
             Route::get('/stock/movements', [Controllers\StockController::class, 'movements'])->name('stock.movements');
+            Route::post('/stock/quick-set', [Controllers\StockController::class, 'quickSet'])->name('stock.quick-set')->middleware('can:adjustments.create');
+            Route::post('/stock/quick-edit', [Controllers\StockController::class, 'toggleQuickEdit'])->name('stock.quick-edit')->middleware('can:settings.edit');
         });
 
         // Purchases

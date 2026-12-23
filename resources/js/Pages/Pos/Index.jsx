@@ -98,7 +98,7 @@ export default function Pos({ categories, customers, products: initial, pharmacy
     };
 
     const label = (p) => [p.name, p.potency].filter(Boolean).join(' ');
-    const catDisc = (p) => { const d = Number(categories.find((c) => c.id === p.category_id)?.discount_percent || 0); return d > 0 ? String(d) : ''; };
+    const catDisc = () => ''; // category % is the purchase discount (sets cost), not a customer discount
     const lineDiscPayload = (i) => (i.dtype === 'amt' ? { discount_amount: Number(i.disc) || 0 } : { discount_percent: Number(i.disc) || 0 });
 
     const add = (p) => {
@@ -339,7 +339,7 @@ export default function Pos({ categories, customers, products: initial, pharmacy
                             return (
                                 <div key={p.id} onClick={() => !out && add(p)} className={cx('grid cursor-pointer grid-cols-12 items-center gap-3 border-b border-slate-100 px-4 py-2.5 last:border-0', out ? 'cursor-not-allowed opacity-50' : 'hover:bg-brand-50/60')}>
                                     <div className="col-span-6 min-w-0">
-                                        <div className="truncate text-sm font-semibold text-slate-800">{p.name}{p.potency && <span className="ml-1 rounded bg-violet-50 px-1 text-xs font-semibold text-violet-700">{p.potency}</span>}</div>
+                                        <div className="text-sm leading-snug font-semibold break-words text-slate-800">{p.name}{p.potency && <span className="ml-1 rounded bg-violet-50 px-1 text-xs font-semibold text-violet-700">{p.potency}</span>}</div>
                                         <div className="mt-0.5 flex flex-wrap gap-x-3 text-xs text-slate-500">
                                             {catName(p.category_id) && <span>{catName(p.category_id)}</span>}
                                             <span className="font-mono">{p.barcode || p.sku}</span>
@@ -388,9 +388,9 @@ export default function Pos({ categories, customers, products: initial, pharmacy
                         ) : (
                             <ul className="divide-y divide-slate-100">
                                 {cart.map((i) => (
-                                    <li key={i.key} className="flex items-center gap-3 px-4 py-3">
+                                    <li key={i.key} className="flex items-start gap-3 px-4 py-3">
                                         <div className="min-w-0 flex-1">
-                                            <div className="truncate text-sm font-medium text-slate-800">{i.name}</div>
+                                            <div className="text-sm leading-snug font-semibold break-words text-slate-800">{i.name}</div>
                                             <div className="text-xs text-slate-500">
                                                 {i.mode === 'loose' && <span className="mr-1 rounded bg-sky-50 px-1 font-semibold text-sky-700">Loose {qty(i.quantity)} {i.loose_unit}</span>}
                                                 {fmt(i.unit_price)}{i.mode === 'loose' ? `/${i.loose_unit}` : ''} {i.tax_rate > 0 && <span className="text-slate-400">+ tax</span>}

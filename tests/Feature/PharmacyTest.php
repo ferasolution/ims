@@ -360,6 +360,19 @@ class PharmacyTest extends TestCase
         $this->put($this->s.'/catalog/categories/'.$product->category_id, ['name' => 'Disc Cat', 'discount_percent' => 15])->assertSessionHasNoErrors();
         $this->tenantScope();
         $this->assertEquals(15, \App\Models\Category::find($product->category_id)->discount_percent);
+        // purchase discount: cost = sale price - 15%
+        $this->assertEqualsWithDelta(round($product->price * 0.85, 2), (float) Product::find($product->id)->cost_price, 0.01);
+        app(Tenancy::class)->set(null);
+
+        // quick stock count on Stock levels (only when switched on)
+        $this->postJson($this->s.'/stock/quick-set', ['product_id' => $product->id, 'branch_id' => $shopId, 'quantity' => 7])->assertForbidden();
+        $this->post($this->s.'/stock/quick-edit')->assertRedirect();
+        $this->get($this->s.'/stock')->assertOk();
+        $this->postJson($this->s.'/stock/quick-set', ['product_id' => $product->id, 'branch_id' => $shopId, 'quantity' => 7])->assertOk()->assertJsonPath('changed', true);
+        $this->tenantScope();
+        $this->assertEquals(7, (float) Stock::where('product_id', $product->id)->where('branch_id', $shopId)->value('quantity'));
+        $this->assertEquals(7, (float) ProductBatch::where('product_id', $product->id)->where('branch_id', $shopId)->sum('quantity'));
+        $this->assertTrue(\App\Models\Adjustment::where('reason', 'count_correction')->exists());
         app(Tenancy::class)->set(null);
         $this->get($this->s.'/pos')->assertOk();
         $sale = $this->postJson($this->s.'/pos', ['items' => [['product_id' => $product->id, 'quantity' => 1, 'unit_price' => $product->price, 'discount_amount' => 50]], 'payment_method' => 'cash', 'paid_amount' => $product->price])->assertOk();
