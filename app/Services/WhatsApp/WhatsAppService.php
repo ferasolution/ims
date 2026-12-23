@@ -238,7 +238,8 @@ class WhatsAppService
         $tenant = app(Tenancy::class)->tenant();
         $v->loadMissing(['doctor', 'sale.items.product:id,name,potency']);
         $items = collect($v->sale?->items ?? [])->map(fn ($i) => trim(($i->product?->name).' '.($i->product?->potency))
-            .($i->sale_mode === 'loose' ? ' '.(float) $i->loose_qty.$i->loose_unit : ' x'.(float) $i->quantity))->implode(', ');
+            .($i->sale_mode === 'loose' ? ' '.(float) $i->loose_qty.$i->loose_unit : ' x'.(float) $i->quantity))
+            ->merge(array_filter([$v->med_tablets ? "Tablets {$v->med_tablets}" : null, $v->med_syrup_ml ? "Syrup {$v->med_syrup_ml} ML" : null]))->implode(', ');
         $msg = $this->send('visit', $v->patient_phone, [
             $v->patient_name, $tenant->name, $v->doctor?->name ?? 'Clinic counter', $items, $v->prescription, $v->advice,
             $v->follow_up_date ? $v->follow_up_date->format('D, d M Y') : '-', $this->money((float) $v->total, $tenant),

@@ -13,7 +13,7 @@ export default function PartiesIndex({ type, parties, filters }) {
     const { tenant } = usePage().props;
     const jewellery = tenant?.business_type === 'jewellery';
     const pharmacy = tenant?.business_type === 'pharmacy';
-    const EMPTY = pharmacy ? (type === 'customers' ? { ...BASE, code: '', discount_percent: '', age: '', gender: '' } : { ...BASE, is_local: false }) : BASE;
+    const EMPTY = pharmacy ? (type === 'customers' ? { ...BASE, code: '', discount_percent: '', age: '', gender: '', opening_balance: '' } : { ...BASE, is_local: false, opening_balance: '' }) : BASE;
     const [editing, setEditing] = useState(null);
     const form = useForm(EMPTY);
     const singular = type === 'suppliers' ? 'supplier' : 'customer';
@@ -114,6 +114,10 @@ export default function PartiesIndex({ type, parties, filters }) {
                                 <select className="input" value={form.data.gender ?? ''} onChange={(e) => form.setData('gender', e.target.value)}><option value="">-</option><option value="male">Male</option><option value="female">Female</option><option value="other">Other</option></select>
                             </div>
                         </>
+                    )}
+                    {pharmacy && (
+                        <Input label="Opening balance" value={form.data.opening_balance ?? ''} onChange={(e) => form.setData('opening_balance', e.target.value.replace(/[^0-9.-]/g, ''))} error={form.errors.opening_balance}
+                            hint={type === 'customers' ? 'Amount this customer already owed you before using the system' : 'Amount you already owed this supplier before using the system'} />
                     )}
                     {pharmacy && type === 'suppliers' && (
                         <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={!!form.data.is_local} onChange={(e) => form.setData('is_local', e.target.checked)} /> Local market supplier (for market purchases)</label>

@@ -1,17 +1,27 @@
 import { Link } from '@inertiajs/react';
 import { Printer } from 'lucide-react';
 import AppLayout from '@/Layouts/AppLayout';
-import { Badge, Button, Card, PageHeader, Table } from '@/Components/ui';
-import { dateTime, useCurrency } from '@/lib/format';
+import { useForm } from '@inertiajs/react';
+import { useState } from 'react';
+import { Wallet } from 'lucide-react';
+import { Badge, Button, Card, Input, Modal, PageHeader, Select, Table } from '@/Components/ui';
+import { dateTime, useCurrency, usePermissions } from '@/lib/format';
 
-export default function Statement({ kind, party, rows, balance, oldest }) {
+export default function Statement({ kind, party, rows, balance, oldest, accounts = [] }) {
+    const [pay, setPay] = useState(false);
+    const can = usePermissions();
+    const canPay = can(kind === 'customer' ? 'sales.create' : 'purchases.create');
+    const f = useForm({ amount: '', method: 'cash', paid_on: new Date().toISOString().slice(0, 10), note: '' });
     const fmt = useCurrency();
     const customer = kind === 'customer';
     return (
         <AppLayout title={`${party.company || party.name} ledger`}>
             <div className="no-print">
                 <PageHeader title={party.company || party.name} subtitle={`${customer ? 'Customer' : 'Supplier'} ledger${party.code ? ` · ${party.code}` : ''}${party.phone ? ` · ${party.phone}` : ''}`}
-                    back={route(customer ? 'customers.index' : 'suppliers.index')} actions={<Button variant="secondary" icon={Printer} onClick={() => window.print()}>Print</Button>} />
+                    back={route(customer ? 'customers.index' : 'suppliers.index')} actions={<>
+                        {canPay && <Button icon={Wallet} onClick={() => { f.reset('amount', 'note'); setPay(true); }}>{customer ? 'Receive payment' : 'Pay supplier'}</Button>}
+                        <Button variant="secondary" icon={Printer} onClick={() => window.print()}>Print</Button>
+                    </>} />
             </div>
             <div className="print-area">
                 <div className="mb-6 grid gap-4 sm:grid-cols-3">
@@ -39,6 +49,18 @@ export default function Statement({ kind, party, rows, balance, oldest }) {
                     </Table>
                 </Card>
             </div>
+            <Modal open={pay} onClose={() => setPay(false)} title={customer ? 'Receive payment' : 'Pay supplier'} size="sm">
+                <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); f.post(route(customer ? 'ph.statement.customer.pay' : 'ph.statement.supplier.pay', party.id), { preserveScroll: true, onSuccess: () => setPay(false) }); }}>
+                    <p className="rounded-lg bg-slate-50 px-3 py-2 text-sm">{customer ? 'Customer owes' : 'We owe'}: <b>{fmt(balance)}</b>. The payment reduces the whole balance, oldest first (opening balance, then old bills).</p>
+                    <Input label="Amount" value={f.data.amount} onChange={(e) => f.setData('amount', e.target.value.replace(/[^0-9.]/g, ''))} error={f.errors.amount} autoFocus />
+                    <div className="grid grid-cols-2 gap-3">
+                        <Select label="Method" value={f.data.method} onChange={(e) => f.setData('method', e.target.value)} options={[{ value: 'cash', label: 'Cash' }, { value: 'bank', label: 'Bank' }, { value: 'mobile', label: 'JazzCash / Easypaisa' }, { value: 'check', label: 'Cheque' }]} />
+                        <Input label="Date" type="date" value={f.data.paid_on} onChange={(e) => f.setData('paid_on', e.target.value)} error={f.errors.paid_on} />
+                    </div>
+                    <Input label="Note" value={f.data.note} onChange={(e) => f.setData('note', e.target.value)} />
+                    <div className="flex justify-end gap-2"><Button variant="secondary" onClick={() => setPay(false)}>Cancel</Button><Button type="submit" loading={f.processing}>Save</Button></div>
+                </form>
+            </Modal>
         </AppLayout>
     );
 }

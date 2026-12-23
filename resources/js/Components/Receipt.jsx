@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { money, qty, dateTime, label } from '@/lib/format';
 
@@ -45,7 +46,7 @@ function PharmacyReceipt({ sale, tenant }) {
     const Row = ({ l, v, b }) => <div className="flex justify-between gap-2"><span>{l}</span><span className={b ? 'font-bold' : ''}>{v}</span></div>;
 
     return (
-        <div className="receipt mx-auto w-[300px] bg-white p-3 font-sans text-[11px] leading-snug text-black">
+        <div className="receipt mx-auto w-[272px] bg-white px-1 py-2 font-sans text-[11px] leading-snug text-black">
             <div className="flex items-center justify-center gap-2">
                 {tenant?.logo && <img src={tenant.logo} alt="" className="h-10 w-10 object-contain" />}
                 <div className="text-[16px] font-bold tracking-wide uppercase">{tenant?.name}</div>
@@ -53,11 +54,9 @@ function PharmacyReceipt({ sale, tenant }) {
             <div className="mt-0.5 text-center text-[10px] uppercase">{[sale.branch?.address || tenant?.address, sale.branch?.phone || tenant?.phone].filter(Boolean).join(' ')}</div>
             {tenant?.settings?.tagline && <div className="text-center text-[10px] italic">{tenant.settings.tagline}</div>}
             <div className="my-1.5 border-t border-black" />
-            <div className="grid grid-cols-2 gap-x-2">
-                <div>Date : {date}</div><div className="text-right">Time : {time}</div>
-                <div>Bill No : <b className="text-[13px]">{sale.invoice_no}</b></div><div className="text-right">Salesman : {user}</div>
-                <div /><div className="text-right">Cashier : {user}</div>
-            </div>
+            <div className="flex justify-between"><span>Date : {date}</span><span>Time : {time}</span></div>
+            <div>Bill No : <b className="text-[13px]">{sale.invoice_no}</b></div>
+            <div>Salesman / Cashier : {user}</div>
             <div className="mt-1">Party : <b className="uppercase">{party}</b></div>
             {sale.customer && (
                 <>
@@ -67,24 +66,28 @@ function PharmacyReceipt({ sale, tenant }) {
                     {sale.customer.address && <div>Address : <span className="uppercase">{sale.customer.address}</span></div>}
                 </>
             )}
-            <table className="mt-2 w-full border-collapse">
+            {/* name on its own line, numbers below: nothing runs past the 72mm print width */}
+            <table className="mt-2 w-full table-fixed border-collapse text-[11px] text-black">
+                <colgroup><col className="w-[16%]" /><col className="w-[12%]" /><col className="w-[20%]" /><col className="w-[17%]" /><col className="w-[35%]" /></colgroup>
                 <thead>
-                    <tr className="border-y border-black text-left">
-                        <th className="py-0.5 pr-1 font-semibold">S#</th><th className="pr-1 font-semibold">Code</th><th className="font-semibold">Product</th>
-                        <th className="px-1 text-right font-semibold">Qty</th><th className="px-1 text-right font-semibold">Rate</th><th className="px-1 text-right font-semibold">Dis%</th><th className="text-right font-semibold">Amount</th>
+                    <tr className="border-t border-black text-left"><th colSpan={5} className="pt-0.5 font-semibold">S# Product</th></tr>
+                    <tr className="border-b border-black">
+                        <th className="pb-0.5 text-left font-semibold">Code</th><th className="text-right font-semibold">Qty</th><th className="text-right font-semibold">Rate</th>
+                        <th className="text-right font-semibold">Dis%</th><th className="text-right font-semibold">Amount</th>
                     </tr>
                 </thead>
                 <tbody>
                     {items.map((it, i) => (
-                        <tr key={it.id} className="align-top">
-                            <td className="py-0.5 pr-1">{i + 1}</td>
-                            <td className="pr-1">{code(it.product)}</td>
-                            <td className="break-words">{it.product?.name}{it.product?.potency ? ` ${it.product.potency}` : ''}{it.sale_mode === 'loose' ? ` (${qty(it.loose_qty)}${it.loose_unit || ''})` : ''}</td>
-                            <td className="px-1 text-right">{it.sale_mode === 'loose' ? qty(it.loose_qty) : qty(it.quantity)}</td>
-                            <td className="px-1 text-right">{n(it.unit_price)}</td>
-                            <td className="px-1 text-right">{Number(it.discount_percent || 0).toFixed(1)}</td>
-                            <td className="text-right">{n(it.subtotal)}</td>
-                        </tr>
+                        <Fragment key={it.id}>
+                            <tr><td colSpan={5} className="pt-1 font-semibold break-words">{i + 1}. {it.product?.name}{it.product?.potency ? ` ${it.product.potency}` : ''}{it.sale_mode === 'loose' ? ` (loose ${qty(it.loose_qty)}${it.loose_unit || ''})` : ''}</td></tr>
+                            <tr className="border-b border-dotted border-slate-400 align-top">
+                                <td className="pb-0.5">{code(it.product)}</td>
+                                <td className="text-right">{it.sale_mode === 'loose' ? qty(it.loose_qty) : qty(it.quantity)}</td>
+                                <td className="text-right">{n(it.unit_price)}</td>
+                                <td className="text-right">{Number(it.discount_percent || 0).toFixed(1)}</td>
+                                <td className="text-right font-semibold">{n(it.subtotal)}</td>
+                            </tr>
+                        </Fragment>
                     ))}
                 </tbody>
             </table>
@@ -94,7 +97,7 @@ function PharmacyReceipt({ sale, tenant }) {
                     <span>Total : {qty(totalQty)}</span>
                     <span className="border-b-2 border-black text-[15px] font-bold">{n(Number(sale.subtotal) + Number(sale.tax_total))}</span>
                 </div>
-                <div className="mt-1 ml-auto w-[75%] space-y-0.5">
+                <div className="mt-1 ml-auto w-[85%] space-y-0.5">
                     {Number(sale.discount) > 0 && <Row l="Bill Discount :" v={`-${n(sale.discount)}`} />}
                     {Number(sale.tax_total) > 0 && <Row l="Sales Tax :" v={n(sale.tax_total)} />}
                     <div className="flex justify-between border-b-2 border-double border-black pb-0.5"><span className="font-semibold">Total Receivable :</span><span className="text-[15px] font-bold">{n(sale.grand_total)}</span></div>

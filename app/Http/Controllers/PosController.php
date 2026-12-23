@@ -17,7 +17,7 @@ class PosController extends Controller
         $pharmacy = $this->tenant()->isPharmacy();
 
         return Inertia::render('Pos/Index', [
-            'categories' => Category::orderBy('name')->get(['id', 'name']),
+            'categories' => Category::orderBy('name')->get(['id', 'name', 'discount_percent']),
             'customers' => Customer::orderBy('name')->limit(2000)->get(['id', 'name', 'phone', 'code', 'discount_percent']),
             'products' => $this->withBatch($this->productQuery()->limit(100)->get()),
             'pharmacy' => $pharmacy ? [
@@ -60,6 +60,7 @@ class PosController extends Controller
             'items.*.unit_price' => ['required', 'numeric', 'min:0'],
             'items.*.mode' => ['nullable', 'in:pack,loose'],
             'items.*.discount_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'items.*.discount_amount' => ['nullable', 'numeric', 'min:0'],
             'items.*.loose_qty' => ['nullable', 'numeric', 'min:0'],
             'discount' => ['nullable', 'numeric', 'min:0'],
             'payment_method' => ['required', 'in:cash,card,bank,mobile'],

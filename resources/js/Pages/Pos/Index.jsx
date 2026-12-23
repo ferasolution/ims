@@ -98,6 +98,8 @@ export default function Pos({ categories, customers, products: initial, pharmacy
     };
 
     const label = (p) => [p.name, p.potency].filter(Boolean).join(' ');
+    const catDisc = (p) => { const d = Number(categories.find((c) => c.id === p.category_id)?.discount_percent || 0); return d > 0 ? String(d) : ''; };
+    const lineDiscPayload = (i) => (i.dtype === 'amt' ? { discount_amount: Number(i.disc) || 0 } : { discount_percent: Number(i.disc) || 0 });
 
     const add = (p) => {
         const key = `${p.id}:pack`;
@@ -110,7 +112,7 @@ export default function Pos({ categories, customers, products: initial, pharmacy
                 if (Number(p.stock) <= inCart) return c;
             }
             if (found) return c.map((i) => (i.key === key ? { ...i, quantity: i.quantity + 1 } : i));
-            return [...c, { key, mode: 'pack', product_id: p.id, name: label(p), sku: p.sku, unit_price: Number(p.price), tax_rate: Number(p.tax_rate), stock: Number(p.stock), quantity: 1, disc: '', batch: p.batch ?? null }];
+            return [...c, { key, mode: 'pack', product_id: p.id, name: label(p), sku: p.sku, unit_price: Number(p.price), tax_rate: Number(p.tax_rate), stock: Number(p.stock), quantity: 1, disc: catDisc(p), dtype: 'pct', batch: p.batch ?? null }];
         });
     };
 
@@ -128,7 +130,7 @@ export default function Pos({ categories, customers, products: initial, pharmacy
                 return c;
             }
             if (found) return c.map((i) => (i.key === key ? { ...i, quantity: total } : i));
-            return [...c, { key, mode: 'loose', product_id: p.id, name: label(p), sku: p.sku, unit_price: Number(p.loose_price), tax_rate: Number(p.tax_rate), stock: Number(p.stock) * packSize, pack_size: packSize, loose_unit: p.loose_unit, quantity: n, disc: '', batch: p.batch ?? null }];
+            return [...c, { key, mode: 'loose', product_id: p.id, name: label(p), sku: p.sku, unit_price: Number(p.loose_price), tax_rate: Number(p.tax_rate), stock: Number(p.stock) * packSize, pack_size: packSize, loose_unit: p.loose_unit, quantity: n, disc: catDisc(p), dtype: 'pct', batch: p.batch ?? null }];
         });
         setLooseFor(null);
         setLooseQty('');
@@ -163,9 +165,11 @@ export default function Pos({ categories, customers, products: initial, pharmacy
     };
 
     const lineGross = (i) => round2(i.quantity * i.unit_price);
-    const lineDisc = (i) => round2((lineGross(i) * Math.min(Number(i.disc) || 0, 100)) / 100);
+    const lineDisc = (i) => (i.dtype === 'amt' ? Math.min(lineGross(i), round2(Number(i.disc) || 0)) : round2((lineGross(i) * Math.min(Number(i.disc) || 0, 100)) / 100));
+    const linePct = (i) => (lineGross(i) > 0 ? round2((lineDisc(i) / lineGross(i)) * 100) : 0);
+    const setDtype = (key, t) => setCart((c) => c.map((i) => (i.key === key && i.dtype !== t ? { ...i, dtype: t, disc: '' } : i)));
     const lineNet = (i) => round2(lineGross(i) - lineDisc(i));
-    const setDisc = (key, v) => setCart((c) => c.map((i) => (i.key === key ? { ...i, disc: v.replace(/[^0-9.]/g, '').slice(0, 5) } : i)));
+    const setDisc = (key, v) => setCart((c) => c.map((i) => (i.key === key ? { ...i, disc: v.replace(/[^0-9.]/g, '').slice(0, 8) } : i)));
     const catName = (id) => categories.find((c) => c.id === id)?.name;
     const shortDate = (d) => (d ? new Date(`${d}T00:00:00`).toLocaleDateString('en-GB', { month: 'short', year: '2-digit' }) : '');
 
@@ -232,8 +236,8 @@ export default function Pos({ categories, customers, products: initial, pharmacy
             const { data } = await axios.post(route('pos.store'), {
                 customer_id: customerId || null,
                 items: cart.filter((i) => i.quantity > 0).map((i) => (i.mode === 'loose'
-                    ? { product_id: i.product_id, mode: 'loose', loose_qty: i.quantity, quantity: Math.max(0.0001, i.quantity / i.pack_size), unit_price: i.unit_price, discount_percent: Number(i.disc) || 0 }
-                    : { product_id: i.product_id, quantity: i.quantity, unit_price: i.unit_price, discount_percent: Number(i.disc) || 0 })),
+                    ? { product_id: i.product_id, mode: 'loose', loose_qty: i.quantity, quantity: Math.max(0.0001, i.quantity / i.pack_size), unit_price: i.unit_price, ...lineDiscPayload(i) }
+                    : { product_id: i.product_id, quantity: i.quantity, unit_price: i.unit_price, ...lineDiscPayload(i) })),
                 discount: totals.discount,
                 payment_method: method,
                 paid_amount: Number(tendered) || 0,
@@ -394,11 +398,13 @@ export default function Pos({ categories, customers, products: initial, pharmacy
                                             {i.batch && <div className="text-[11px] text-emerald-700">Batch {i.batch.no}{i.batch.exp ? ` · Exp ${shortDate(i.batch.exp)}` : ''}</div>}
                                             <div className="mt-1 flex items-center gap-1 text-xs">
                                                 <span className="text-slate-500">Disc</span>
-                                                <div className="relative">
-                                                    <input className="w-14 rounded border border-slate-300 py-0.5 pr-4 pl-1.5 text-right text-xs" placeholder="0" value={i.disc} onChange={(e) => setDisc(i.key, e.target.value)} />
-                                                    <span className="pointer-events-none absolute top-0.5 right-1 text-slate-400">%</span>
+                                                <div className="flex rounded bg-slate-100 p-0.5 font-bold">
+                                                    {[['pct', '%'], ['amt', sym]].map(([k, l]) => (
+                                                        <button key={k} type="button" onClick={() => setDtype(i.key, k)} className={cx('rounded px-1.5', (i.dtype || 'pct') === k ? 'bg-white text-brand-700 shadow-xs' : 'text-slate-500')}>{l}</button>
+                                                    ))}
                                                 </div>
-                                                {lineDisc(i) > 0 && <span className="font-semibold text-emerald-700">-{fmt(lineDisc(i))}</span>}
+                                                <input className="w-16 rounded border border-slate-300 px-1.5 py-0.5 text-right text-xs" placeholder="0" value={i.disc} onChange={(e) => setDisc(i.key, e.target.value)} />
+                                                {lineDisc(i) > 0 && <span className="font-semibold text-emerald-700">-{fmt(lineDisc(i))}{i.dtype === 'amt' ? ` (${linePct(i)}%)` : ''}</span>}
                                             </div>
                                         </div>
                                         <div className="flex items-center rounded-lg border border-slate-200">

@@ -9,6 +9,7 @@ use App\Models\Doctor;
 use App\Models\Product;
 use App\Models\ProductBatch;
 use App\Models\Stock;
+use App\Models\Supplier;
 use App\Models\User;
 use App\Services\Pharmacy\ClinicService;
 use App\Support\Tenancy;
@@ -318,6 +319,92 @@ class PharmacyTest extends TestCase
         $this->as();
         $this->get($this->s.'/dashboard')->assertOk();
         $this->get($this->s.'/pharmacy/reports/combined')->assertOk();
+    }
+
+    public function test_client_edits_opening_balance_discounts_clinic_units_and_keep_stock_reset(): void
+    {
+        $DB = \Illuminate\Support\Facades\DB::class;
+        $tid = $this->owner->tenant_id;
+        $this->as();
+
+        // customer with an opening balance, then a payment on account
+        $this->post($this->s.'/customers', ['name' => 'Old Party', 'phone' => '0300-1112223', 'opening_balance' => 5000])->assertRedirect()->assertSessionHasNoErrors();
+        $this->tenantScope();
+        $c = Customer::where('name', 'Old Party')->firstOrFail();
+        $this->assertEquals(5000, Customer::ledgerBalance($c->id));
+        app(Tenancy::class)->set(null);
+        $this->post($this->s.'/pharmacy/customers/'.$c->id.'/payment', ['amount' => 1500, 'method' => 'cash', 'paid_on' => now()->toDateString()])->assertSessionHasNoErrors();
+        $res = $this->get($this->s.'/pharmacy/customers/'.$c->id.'/statement')->assertOk();
+        $rows = $res->viewData('page')['props']['rows'];
+        $this->assertSame('Opening balance', $rows[0]['type']);
+        $this->assertEquals(3500, $res->viewData('page')['props']['balance']);
+        $this->tenantScope();
+        $this->assertEquals(3500, Customer::ledgerBalance($c->id));
+        $aging = app(\App\Services\Pharmacy\PharmacyReports::class)->customerAging();
+        $this->assertEquals(3500, collect($aging['rows'])->firstWhere('customer_id', $c->id)['balance']);
+        app(Tenancy::class)->set(null);
+
+        $this->post($this->s.'/suppliers', ['name' => 'Old Supplier', 'opening_balance' => 8000])->assertSessionHasNoErrors();
+        $this->tenantScope();
+        $sup = Supplier::where('name', 'Old Supplier')->firstOrFail();
+        $this->assertEquals(8000, Supplier::ledgerBalance($sup->id));
+        app(Tenancy::class)->set(null);
+        $this->get($this->s.'/pharmacy/suppliers/'.$sup->id.'/statement')->assertOk();
+        $this->get($this->s.'/pharmacy/reports/suppliers')->assertOk();
+
+        // category discount + rupee discount on one line
+        $this->tenantScope();
+        $shopId = $this->owner->branch_id;
+        $product = Product::whereHas('stocks', fn ($q) => $q->where('branch_id', $shopId)->where('quantity', '>', 2))->where('price', '>', 100)->whereNotNull('category_id')->firstOrFail();
+        app(Tenancy::class)->set(null);
+        $this->put($this->s.'/catalog/categories/'.$product->category_id, ['name' => 'Disc Cat', 'discount_percent' => 15])->assertSessionHasNoErrors();
+        $this->tenantScope();
+        $this->assertEquals(15, \App\Models\Category::find($product->category_id)->discount_percent);
+        app(Tenancy::class)->set(null);
+        $this->get($this->s.'/pos')->assertOk();
+        $sale = $this->postJson($this->s.'/pos', ['items' => [['product_id' => $product->id, 'quantity' => 1, 'unit_price' => $product->price, 'discount_amount' => 50]], 'payment_method' => 'cash'])->assertOk();
+        $this->assertEqualsWithDelta($product->price - 50, $sale->json('sale.grand_total'), 0.01);
+        $this->assertEqualsWithDelta(50 / $product->price * 100, $sale->json('sale.items.0.discount_percent'), 0.02);
+
+        // clinic: tablets and syrup only, no medicine inventory
+        $doctor = Doctor::first();
+        $this->post($this->s.'/pharmacy/clinic/token', ['patient_name' => 'Unit Patient', 'doctor_id' => $doctor->id])->assertSessionHasNoErrors();
+        $this->tenantScope();
+        $v = ClinicVisit::latest('id')->first();
+        app(Tenancy::class)->set(null);
+        $this->get($this->s.'/pharmacy/clinic/'.$v->id.'/checkout')->assertOk();
+        $this->post($this->s.'/pharmacy/clinic/'.$v->id.'/complete', ['fee' => 500, 'items' => [], 'med_tablets' => 4, 'med_syrup_ml' => 30, 'payment_method' => 'cash'])->assertSessionHasNoErrors();
+        $this->tenantScope();
+        $v->refresh();
+        $this->assertSame(4, (int) $v->med_tablets);
+        $this->assertSame(30, (int) $v->med_syrup_ml);
+        $this->assertEquals(500, $v->total);
+        $this->assertNull($v->sale_id);
+        app(Tenancy::class)->set(null);
+        $this->get($this->s.'/pharmacy/clinic/'.$v->id)->assertOk();
+
+        // counter staff do not get monthly sales / profit
+        $this->as('counter@friendshomoeo.com');
+        $page = $this->get($this->s.'/dashboard')->assertOk()->viewData('page')['props'];
+        $this->assertFalse($page['finance']);
+        $this->assertNull($page['stats']['month_sales']);
+        $this->assertNull($page['stats']['month_profit']);
+
+        // go-live refresh keeps stock exactly
+        $stockBefore = (float) $DB::table('stocks')->where('tenant_id', $tid)->sum('quantity');
+        $batchesBefore = (float) $DB::table('product_batches')->where('tenant_id', $tid)->sum('quantity');
+        $productsBefore = $DB::table('products')->where('tenant_id', $tid)->count();
+        app(\App\Services\Pharmacy\TransactionReset::class)->runKeepStock($tid);
+        $this->assertEqualsWithDelta($stockBefore, (float) $DB::table('stocks')->where('tenant_id', $tid)->sum('quantity'), 0.001);
+        $this->assertEqualsWithDelta($batchesBefore, (float) $DB::table('product_batches')->where('tenant_id', $tid)->sum('quantity'), 0.001);
+        $this->assertSame($productsBefore, $DB::table('products')->where('tenant_id', $tid)->count());
+        foreach (['sales', 'purchases', 'clinic_visits', 'payments', 'account_entries', 'customers', 'suppliers', 'expenses'] as $t) {
+            $this->assertSame(0, $DB::table($t)->where('tenant_id', $tid)->count(), $t);
+        }
+        $this->as();
+        foreach (['/dashboard', '/pos', '/pharmacy/reports/combined', '/pharmacy/reports/customers', '/pharmacy/clinic/desk'] as $u) {
+            $this->get($this->s.$u)->assertOk();
+        }
     }
 
     public function test_market_purchase_expense_partners_and_write_off(): void

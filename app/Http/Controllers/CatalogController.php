@@ -30,14 +30,26 @@ class CatalogController extends Controller
 
     public function store(Request $request, string $type)
     {
-        self::MODELS[$type]::create($this->validated($request, $type));
+        $data = $this->validated($request, $type);
+        if ($type === 'categories') {
+            $data['discount_percent'] = round((float) ($data['discount_percent'] ?? 0), 2);
+        }
+        self::MODELS[$type]::create($data);
 
         return back()->with('success', ucfirst(rtrim($type === 'categories' ? 'category' : $type, 's')).' saved.');
     }
 
     public function update(Request $request, string $type, int $id)
     {
-        self::MODELS[$type]::findOrFail($id)->update($this->validated($request, $type));
+        $item = self::MODELS[$type]::findOrFail($id);
+        $data = $this->validated($request, $type);
+        if ($type === 'categories') {
+            $data['discount_percent'] = round((float) ($data['discount_percent'] ?? 0), 2);
+            if ((float) $item->discount_percent !== (float) $data['discount_percent']) {
+                \App\Models\AuditLog::record('category.discount', $item, "Category {$item->name} discount {$item->discount_percent}% -> {$data['discount_percent']}%");
+            }
+        }
+        $item->update($data);
 
         return back()->with('success', 'Saved.');
     }
@@ -53,6 +65,7 @@ class CatalogController extends Controller
     {
         return $type === 'units'
             ? $request->validate(['name' => ['required', 'string', 'max:100'], 'short_name' => ['required', 'string', 'max:20']])
-            : $request->validate(['name' => ['required', 'string', 'max:100'], 'description' => ['nullable', 'string', 'max:191']]);
+            : $request->validate(['name' => ['required', 'string', 'max:100'], 'description' => ['nullable', 'string', 'max:191']]
+                + ($type === 'categories' ? ['discount_percent' => ['nullable', 'numeric', 'min:0', 'max:100']] : []));
     }
 }

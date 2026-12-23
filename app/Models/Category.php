@@ -10,4 +10,6 @@ class Category extends Model
     use BelongsToTenant;
 
     protected $guarded = [];
+
+    protected $casts = ['discount_percent' => 'float'];
 }

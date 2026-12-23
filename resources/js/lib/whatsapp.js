@@ -55,7 +55,7 @@ export function visitMessage(visit, tenant) {
         `Slip ${visit.visit_no}`,
         visit.complaint ? `\n*Symptoms:* ${visit.complaint}` : null,
         visit.doctor_notes ? `*Doctor's notes:* ${visit.doctor_notes}` : null,
-        items.length ? `\n*Medicines given:*\n${items.join('\n')}` : null,
+        items.length || visit.med_tablets || visit.med_syrup_ml ? `\n*Medicines given:*\n${[...items, visit.med_tablets ? `- Tablets: ${visit.med_tablets}` : null, visit.med_syrup_ml ? `- Syrup / liquid: ${visit.med_syrup_ml} ML` : null].filter(Boolean).join('\n')}` : null,
         visit.prescription ? `\n*How to take:*\n${visit.prescription}` : null,
         visit.advice ? `\n*Medicines for later:*\n${visit.advice}` : null,
         visit.follow_up_date ? `\n*Next check-up:* ${longDate(visit.follow_up_date)}` : null,

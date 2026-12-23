@@ -118,6 +118,8 @@ class ClinicController extends Controller
             'doctor_notes' => ['nullable', 'string', 'max:4000'],
             'advice' => ['nullable', 'string', 'max:4000'],
             'follow_up_date' => ['nullable', 'date', 'after_or_equal:today'],
+            'med_tablets' => ['nullable', 'integer', 'min:1', 'max:100'],
+            'med_syrup_ml' => ['nullable', 'integer', 'min:1', 'max:1000'],
         ]);
         $data['items'] = $this->normaliseItems($data['items'] ?? []);
         $visit = $clinic->complete($visit, $data);

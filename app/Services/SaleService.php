@@ -48,8 +48,14 @@ class SaleService
                     $price = round((float) ($item['unit_price'] ?? $product->price), 2);
                     $gross = round($qty * $price, 2);
                 }
-                $discPct = min(100, max(0, round((float) ($item['discount_percent'] ?? 0), 2)));
-                $discAmt = round($gross * $discPct / 100, 2);
+                if ((float) ($item['discount_amount'] ?? 0) > 0) {
+                    // fixed rupee discount on this line; the % is worked out for the bill
+                    $discAmt = min($gross, round((float) $item['discount_amount'], 2));
+                    $discPct = $gross > 0 ? round($discAmt / $gross * 100, 2) : 0;
+                } else {
+                    $discPct = min(100, max(0, round((float) ($item['discount_percent'] ?? 0), 2)));
+                    $discAmt = round($gross * $discPct / 100, 2);
+                }
                 $lineSub = round($gross - $discAmt, 2);
                 $lineTax = round($lineSub * $product->tax_rate / 100, 2);
                 $subtotal += $lineSub;

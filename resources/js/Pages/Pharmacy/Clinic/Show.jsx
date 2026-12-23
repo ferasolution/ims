@@ -104,6 +104,13 @@ export default function ClinicVisitShow({ visit }) {
                     )}
 
                     <Line />
+                    {(visit.med_tablets || visit.med_syrup_ml) && (
+                        <div className="mb-2">
+                            <div className="text-xs uppercase">Medicines given</div>
+                            {visit.med_tablets && <div>Tablets: {visit.med_tablets}</div>}
+                            {visit.med_syrup_ml && <div>Syrup / liquid: {visit.med_syrup_ml} ML</div>}
+                        </div>
+                    )}
                     {visit.fee > 0 && <Row l="Consultation fee" v={fmt(visit.fee)} />}
                     {items.map((i) => (
                         <Row key={i.id} l={`${i.product?.name} ${i.product?.potency ?? ''} ${i.sale_mode === 'loose' ? `${qty(i.loose_qty)} ${i.loose_unit}` : `x${qty(i.quantity)}`}`} v={fmt(i.subtotal)} />

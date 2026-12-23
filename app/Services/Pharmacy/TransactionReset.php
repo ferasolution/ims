@@ -48,4 +48,42 @@ class TransactionReset
             DB::table('stock_movements')->where('tenant_id', $tid)->where('type', 'opening')->update(['balance_after' => DB::raw('quantity')]);
         });
     }
+
+    /**
+     * Go-live refresh that leaves the inventory exactly as the shop set it: products, categories,
+     * stock quantities and batches (and stock transfers / adjustments) stay untouched.
+     * Clears bills, returns, purchases, clinic visits, payments, cash/bank entries, expenses,
+     * drawings, doctor payouts and, when asked, the practice customers and suppliers.
+     */
+    public function runKeepStock(int $tid, bool $clearParties = true): void
+    {
+        @set_time_limit(300);
+        DB::transaction(function () use ($tid, $clearParties) {
+            $ids = fn (string $table) => DB::table($table)->where('tenant_id', $tid)->pluck('id');
+
+            foreach (['whatsapp_messages', 'clinic_visits', 'doctor_payouts', 'drawings', 'expenses', 'account_entries', 'payments'] as $t) {
+                DB::table($t)->where('tenant_id', $tid)->delete();
+            }
+            foreach ($ids('sales')->chunk(500) as $c) {
+                $returns = DB::table('sale_returns')->whereIn('sale_id', $c)->pluck('id');
+                DB::table('sale_return_items')->whereIn('sale_return_id', $returns)->delete();
+                DB::table('sale_returns')->whereIn('id', $returns)->delete();
+                DB::table('sale_items')->whereIn('sale_id', $c)->delete();
+            }
+            DB::table('sales')->where('tenant_id', $tid)->delete();
+            foreach ($ids('purchases')->chunk(500) as $c) {
+                DB::table('purchase_items')->whereIn('purchase_id', $c)->delete();
+            }
+            DB::table('purchases')->where('tenant_id', $tid)->delete();
+
+            // history lines of the cleared documents only; stock quantities are not changed
+            DB::table('stock_movements')->where('tenant_id', $tid)->whereIn('type', ['sale', 'sale_return', 'purchase'])->delete();
+
+            if ($clearParties) {
+                DB::table('products')->where('tenant_id', $tid)->whereNotNull('supplier_id')->update(['supplier_id' => null]);
+                DB::table('customers')->where('tenant_id', $tid)->delete();
+                DB::table('suppliers')->where('tenant_id', $tid)->delete();
+            }
+        });
+    }
 }

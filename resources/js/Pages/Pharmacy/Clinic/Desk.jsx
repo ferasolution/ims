@@ -34,7 +34,7 @@ function Queue({ waiting, current }) {
 export default function ClinicDesk({ branch, doctors, myDoctorId, customers, products, settings, waiting = [], visit = null }) {
     const fmt = useCurrency();
     const checkout = !!visit;
-    const [mode, setMode] = useState(checkout ? 'checkout' : doctors.length ? 'token' : 'counter');
+    const [mode] = useState(checkout ? 'checkout' : 'token');
     const [term, setTerm] = useState('');
     const [custTerm, setCustTerm] = useState('');
     const firstDoc = visit?.doctor_id ?? myDoctorId ?? doctors[0]?.id ?? '';
@@ -43,6 +43,7 @@ export default function ClinicDesk({ branch, doctors, myDoctorId, customers, pro
         doctor_id: firstDoc ? String(firstDoc) : '', fee: visit ? visit.fee : (doctors.find((d) => d.id === firstDoc)?.fee ?? 0),
         complaint: '', doctor_notes: '', prescription: '', advice: '', follow_up_date: '',
         items: [], discount: '', payment_method: 'cash',
+        med_tablet: false, med_tablets: '', med_syrup: false, med_syrup_ml: '',
     });
     const [discType, setDiscType] = useState('amount');
     const doctor = mode === 'counter' ? null : doctors.find((d) => String(d.id) === String(data.doctor_id));
@@ -83,7 +84,7 @@ export default function ClinicDesk({ branch, doctors, myDoctorId, customers, pro
             transform((d) => ({ customer_id: d.customer_id, patient_name: d.patient_name, patient_phone: d.patient_phone, patient_age: d.patient_age, patient_gender: d.patient_gender, doctor_id: d.doctor_id, fee: d.fee }));
             post(route('ph.clinic.token'));
         } else if (mode === 'checkout') {
-            transform((d) => ({ ...d, discount: discAmount }));
+            transform((d) => ({ ...d, items: [], discount: discAmount, med_tablets: d.med_tablet ? d.med_tablets : null, med_syrup_ml: d.med_syrup ? d.med_syrup_ml : null }));
             post(route('ph.clinic.complete', visit.id));
         } else {
             transform((d) => ({ ...d, doctor_id: '', fee: 0, discount: discAmount }));
@@ -144,7 +145,7 @@ export default function ClinicDesk({ branch, doctors, myDoctorId, customers, pro
         <Card title="Bill">
             <div className="space-y-2 text-sm">
                 {doctor && <div className="flex justify-between"><span className="text-slate-600">Consultation fee</span><span>{fmt(fee)}</span></div>}
-                <div className="flex justify-between"><span className="text-slate-600">Medicine</span><span>{fmt(meds)}</span></div>
+                {meds > 0 && <div className="flex justify-between"><span className="text-slate-600">Medicine</span><span>{fmt(meds)}</span></div>}
                 <div className="flex items-center justify-between gap-2">
                     <span className="text-slate-600">Discount</span>
                     <div className="flex items-center gap-1.5">
@@ -237,13 +238,6 @@ export default function ClinicDesk({ branch, doctors, myDoctorId, customers, pro
                 subtitle={checkout ? 'Doctor notes, prescription, medicines and the full bill when the patient leaves.' : `${branch.name} · issue a token when the patient arrives, bill at checkout`}
                 back={checkout ? route('ph.clinic.create') : undefined}
             />
-            {!checkout && (
-                <div className="mb-5 inline-flex gap-1 rounded-xl bg-slate-100 p-1">
-                    {[['token', Ticket, 'New patient (token)'], ['counter', ShoppingBasket, 'Counter sale (no doctor)']].map(([k, I, l]) => (
-                        <button type="button" key={k} onClick={() => setMode(k)} className={cx('flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold', mode === k ? 'bg-white shadow-xs' : 'text-slate-600')}><I className="h-4 w-4" />{l}</button>
-                    ))}
-                </div>
-            )}
             <form onSubmit={submit} className="grid gap-6 xl:grid-cols-3">
                 <div className="space-y-6 xl:col-span-2">
                     {patientCard}
@@ -281,7 +275,36 @@ export default function ClinicDesk({ branch, doctors, myDoctorId, customers, pro
                         </Card>
                     )}
 
-                    {mode !== 'token' && medicine}
+                    {mode === 'checkout' && (
+                        <Card title={<span className="flex items-center gap-2"><Pill className="h-4 w-4" /> Medicines</span>}>
+                            <p className="mb-4 text-xs text-slate-500">Loose medicine given at the clinic. No name or price, only how much was given.</p>
+                            <div className="grid gap-4 sm:grid-cols-2">
+                                <div className={cx('rounded-xl border-2 p-4', data.med_tablet ? 'border-sky-500 bg-sky-50/50' : 'border-slate-200')}>
+                                    <label className="flex items-center gap-2 font-semibold text-slate-800"><input type="checkbox" className="h-4 w-4" checked={data.med_tablet} onChange={(e) => setData((f) => ({ ...f, med_tablet: e.target.checked, med_tablets: e.target.checked ? (f.med_tablets || '1') : '' }))} /> Tablets</label>
+                                    {data.med_tablet && (
+                                        <div className="mt-3 flex flex-wrap gap-1.5">
+                                            {Array.from({ length: 10 }, (_, k) => String(k + 1)).map((v) => (
+                                                <button type="button" key={v} onClick={() => setData('med_tablets', v)} className={cx('h-9 w-9 rounded-lg text-sm font-bold', data.med_tablets === v ? 'bg-sky-600 text-white' : 'bg-white text-slate-700 ring-1 ring-slate-200')}>{v}</button>
+                                            ))}
+                                        </div>
+                                    )}
+                                    {data.med_tablet && <div className="mt-2 text-xs text-slate-500">{data.med_tablets} tablet{data.med_tablets === '1' ? '' : 's'}</div>}
+                                </div>
+                                <div className={cx('rounded-xl border-2 p-4', data.med_syrup ? 'border-sky-500 bg-sky-50/50' : 'border-slate-200')}>
+                                    <label className="flex items-center gap-2 font-semibold text-slate-800"><input type="checkbox" className="h-4 w-4" checked={data.med_syrup} onChange={(e) => setData((f) => ({ ...f, med_syrup: e.target.checked, med_syrup_ml: e.target.checked ? (f.med_syrup_ml || '5') : '' }))} /> Syrup / liquid (ML)</label>
+                                    {data.med_syrup && (
+                                        <div className="mt-3 flex flex-wrap gap-1.5">
+                                            {Array.from({ length: 20 }, (_, k) => String((k + 1) * 5)).map((v) => (
+                                                <button type="button" key={v} onClick={() => setData('med_syrup_ml', v)} className={cx('h-9 min-w-11 rounded-lg px-1.5 text-sm font-bold', data.med_syrup_ml === v ? 'bg-sky-600 text-white' : 'bg-white text-slate-700 ring-1 ring-slate-200')}>{v}</button>
+                                            ))}
+                                        </div>
+                                    )}
+                                    {data.med_syrup && <div className="mt-2 text-xs text-slate-500">{data.med_syrup_ml} ML</div>}
+                                </div>
+                            </div>
+                            {(errors.med_tablets || errors.med_syrup_ml) && <p className="mt-2 text-sm text-rose-600">{errors.med_tablets || errors.med_syrup_ml}</p>}
+                        </Card>
+                    )}
                 </div>
 
                 <div>

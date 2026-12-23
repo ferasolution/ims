@@ -135,6 +135,8 @@ Route::middleware(['auth', 'tenant'])
             Route::get('/reports/{type?}', [$P.'ReportController', 'index'])->name('reports.index')->middleware('can:reports.view');
             Route::get('/customers/{id}/statement', [$P.'StatementController', 'customer'])->name('statement.customer')->middleware('can:customers.view');
             Route::get('/suppliers/{id}/statement', [$P.'StatementController', 'supplier'])->name('statement.supplier')->middleware('can:suppliers.view');
+            Route::post('/customers/{id}/payment', [$P.'StatementController', 'customerPay'])->name('statement.customer.pay')->middleware('can:sales.create');
+            Route::post('/suppliers/{id}/payment', [$P.'StatementController', 'supplierPay'])->name('statement.supplier.pay')->middleware('can:purchases.create');
         });
 
         // POS

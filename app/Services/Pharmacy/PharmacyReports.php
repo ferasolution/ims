@@ -214,35 +214,81 @@ class PharmacyReports
         return ['rows' => $rows->values()->all(), 'expired' => $rows->where('days', '<', 0)->count(), 'soon' => $rows->where('days', '>=', 0)->count(), 'value' => round($rows->sum('value'), 2)];
     }
 
+    /** FIFO: credits pay the oldest debits first; returns [balance, oldest unpaid date, open items]. */
+    protected function fifo(array $debits, float $credits): array
+    {
+        usort($debits, fn ($a, $b) => strcmp((string) $a[0], (string) $b[0]));
+        $left = $credits;
+        $oldest = null;
+        $open = 0;
+        $balance = 0.0;
+        foreach ($debits as [$date, $amt]) {
+            $use = min($left, $amt);
+            $left -= $use;
+            $rest = round($amt - $use, 2);
+            if ($rest > 0.009) {
+                $oldest ??= $date;
+                $open++;
+                $balance += $rest;
+            }
+        }
+
+        return [round($balance - $left, 2), $oldest, $open];
+    }
+
+    protected function agingRow(array $base, array $debits, float $credits): ?array
+    {
+        [$bal, $oldest, $open] = $this->fifo($debits, $credits);
+        if ($bal <= 0.009 || ! $oldest) {
+            return null;
+        }
+        $days = (int) Carbon::parse($oldest)->startOfDay()->diffInDays(now()->startOfDay());
+
+        return $base + ['bills' => $open, 'balance' => $bal, 'oldest' => Carbon::parse($oldest)->toDateString(), 'days' => $days,
+            'bucket' => $days <= 30 ? '0-30' : ($days <= 60 ? '31-60' : ($days <= 90 ? '61-90' : '90+'))];
+    }
+
     public function customerAging(): array
     {
-        $rows = Sale::with('customer:id,name,code,phone')->whereNotNull('customer_id')->where('payment_status', '!=', 'paid')
-            ->get(['id', 'customer_id', 'sale_date', 'grand_total', 'paid_amount'])
-            ->groupBy('customer_id')->map(function ($g) {
-                $c = $g->first()->customer;
-                $oldest = $g->min('sale_date');
-                $days = (int) Carbon::parse($oldest)->startOfDay()->diffInDays(now()->startOfDay());
-                $bal = round($g->sum(fn ($s) => $s->grand_total - $s->paid_amount), 2);
+        $sales = Sale::whereNotNull('customer_id')->get(['id', 'customer_id', 'sale_date', 'grand_total'])->groupBy('customer_id');
+        $salePay = \App\Models\Payment::where('payable_type', Sale::class)->selectRaw('payable_id, SUM(amount) as amt')->groupBy('payable_id')->pluck('amt', 'payable_id');
+        $returns = \App\Models\SaleReturn::selectRaw('sale_id, SUM(total) as amt')->groupBy('sale_id')->pluck('amt', 'sale_id');
+        $onAcc = \App\Models\Payment::where('payable_type', \App\Models\Customer::class)->selectRaw('payable_id, SUM(amount) as amt')->groupBy('payable_id')->pluck('amt', 'payable_id');
+        $ids = $sales->keys()->merge($onAcc->keys())->merge(\App\Models\Customer::where('opening_balance', '!=', 0)->pluck('id'))->unique();
 
-                return ['customer_id' => $c?->id, 'name' => $c?->name, 'code' => $c?->code, 'phone' => $c?->phone, 'bills' => $g->count(), 'balance' => $bal,
-                    'oldest' => Carbon::parse($oldest)->toDateString(), 'days' => $days, 'bucket' => $days <= 30 ? '0-30' : ($days <= 60 ? '31-60' : ($days <= 90 ? '61-90' : '90+'))];
-            })->sortByDesc('days')->values();
+        $rows = \App\Models\Customer::whereIn('id', $ids)->get(['id', 'name', 'code', 'phone', 'opening_balance', 'created_at'])->map(function ($c) use ($sales, $salePay, $returns, $onAcc) {
+            $ob = (float) $c->opening_balance;
+            $debits = $ob > 0 ? [[$c->created_at->toDateTimeString(), $ob]] : [];
+            $credits = ($ob < 0 ? -$ob : 0) + (float) ($onAcc[$c->id] ?? 0);
+            foreach ($sales->get($c->id, collect()) as $s) {
+                $debits[] = [Carbon::parse($s->sale_date)->toDateTimeString(), (float) $s->grand_total];
+                $credits += (float) ($salePay[$s->id] ?? 0) + (float) ($returns[$s->id] ?? 0);
+            }
+
+            return $this->agingRow(['customer_id' => $c->id, 'name' => $c->name, 'code' => $c->code, 'phone' => $c->phone], $debits, $credits);
+        })->filter()->sortByDesc('days')->values();
 
         return ['rows' => $rows->all(), 'total' => round($rows->sum('balance'), 2)];
     }
 
     public function supplierAging(): array
     {
-        $rows = Purchase::with('supplier:id,name,company,phone')->where('payment_status', '!=', 'paid')
-            ->get(['id', 'supplier_id', 'purchase_date', 'grand_total', 'paid_amount'])
-            ->groupBy('supplier_id')->map(function ($g) {
-                $s = $g->first()->supplier;
-                $oldest = $g->min('purchase_date');
-                $days = (int) Carbon::parse($oldest)->startOfDay()->diffInDays(now()->startOfDay());
+        $purchases = Purchase::get(['id', 'supplier_id', 'purchase_date', 'grand_total'])->groupBy('supplier_id');
+        $pay = \App\Models\Payment::where('payable_type', Purchase::class)->selectRaw('payable_id, SUM(amount) as amt')->groupBy('payable_id')->pluck('amt', 'payable_id');
+        $onAcc = \App\Models\Payment::where('payable_type', \App\Models\Supplier::class)->selectRaw('payable_id, SUM(amount) as amt')->groupBy('payable_id')->pluck('amt', 'payable_id');
+        $ids = $purchases->keys()->merge($onAcc->keys())->merge(\App\Models\Supplier::where('opening_balance', '!=', 0)->pluck('id'))->unique();
 
-                return ['supplier_id' => $s?->id, 'name' => $s?->company ?: $s?->name, 'phone' => $s?->phone, 'bills' => $g->count(),
-                    'balance' => round($g->sum(fn ($p) => $p->grand_total - $p->paid_amount), 2), 'oldest' => Carbon::parse($oldest)->toDateString(), 'days' => $days];
-            })->sortByDesc('days')->values();
+        $rows = \App\Models\Supplier::whereIn('id', $ids)->get(['id', 'name', 'company', 'phone', 'opening_balance', 'created_at'])->map(function ($s) use ($purchases, $pay, $onAcc) {
+            $ob = (float) $s->opening_balance;
+            $debits = $ob > 0 ? [[$s->created_at->toDateTimeString(), $ob]] : [];
+            $credits = ($ob < 0 ? -$ob : 0) + (float) ($onAcc[$s->id] ?? 0);
+            foreach ($purchases->get($s->id, collect()) as $p) {
+                $debits[] = [Carbon::parse($p->purchase_date)->toDateTimeString(), (float) $p->grand_total];
+                $credits += (float) ($pay[$p->id] ?? 0);
+            }
+
+            return $this->agingRow(['supplier_id' => $s->id, 'name' => $s->company ?: $s->name, 'phone' => $s->phone], $debits, $credits);
+        })->filter()->sortByDesc('days')->values();
 
         return ['rows' => $rows->all(), 'total' => round($rows->sum('balance'), 2)];
     }

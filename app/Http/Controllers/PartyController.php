@@ -82,7 +82,9 @@ abstract class PartyController extends Controller
             'address' => ['nullable', 'string', 'max:191'],
             'tax_number' => ['nullable', 'string', 'max:64'],
             'notes' => ['nullable', 'string', 'max:1000'],
+            'opening_balance' => ['nullable', 'numeric', 'min:-99999999', 'max:99999999'],
         ]);
+        $data['opening_balance'] = round((float) ($data['opening_balance'] ?? 0), 2);
         if ($this->type() === 'customers') {
             $data['discount_percent'] = $data['discount_percent'] ?? 0;
         } else {

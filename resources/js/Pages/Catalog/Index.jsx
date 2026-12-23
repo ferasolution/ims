@@ -11,12 +11,13 @@ export default function CatalogIndex({ type, items }) {
     const can = usePermissions();
     const [editing, setEditing] = useState(null);
     const isUnit = type === 'units';
-    const form = useForm({ name: '', description: '', short_name: '' });
+    const isCat = type === 'categories';
+    const form = useForm({ name: '', description: '', short_name: '', discount_percent: '' });
 
     const open = (item) => {
         setEditing(item ?? {});
         form.clearErrors();
-        form.setData({ name: item?.name ?? '', description: item?.description ?? '', short_name: item?.short_name ?? '' });
+        form.setData({ name: item?.name ?? '', description: item?.description ?? '', short_name: item?.short_name ?? '', discount_percent: item?.discount_percent ? String(Number(item.discount_percent)) : '' });
     };
     const save = (e) => {
         e.preventDefault();
@@ -47,6 +48,7 @@ export default function CatalogIndex({ type, items }) {
                             <tr>
                                 <th className="th">Name</th>
                                 <th className="th">{isUnit ? 'Short name' : 'Description'}</th>
+                                {isCat && <th className="th text-right">Discount</th>}
                                 <th className="th text-right">Products</th>
                                 <th className="th text-right">Actions</th>
                             </tr>
@@ -56,6 +58,7 @@ export default function CatalogIndex({ type, items }) {
                                 <tr key={i.id}>
                                     <td className="td font-medium text-slate-800">{i.name}</td>
                                     <td className="td text-slate-600">{isUnit ? i.short_name : i.description || '-'}</td>
+                                    {isCat && <td className="td text-right">{Number(i.discount_percent) > 0 ? <span className="rounded bg-emerald-50 px-2 py-0.5 font-semibold text-emerald-700">{Number(i.discount_percent)}%</span> : '-'}</td>}
                                     <td className="td text-right">{i.products_count}</td>
                                     <td className="td text-right">
                                         {can('products.edit') && <Button variant="ghost" size="sm" icon={Pencil} onClick={() => open(i)}>Edit</Button>}
@@ -77,6 +80,10 @@ export default function CatalogIndex({ type, items }) {
                         <Input label="Short name" value={form.data.short_name} onChange={(e) => form.setData('short_name', e.target.value)} error={form.errors.short_name} placeholder="e.g. kg" />
                     ) : (
                         <Input label="Description" value={form.data.description} onChange={(e) => form.setData('description', e.target.value)} error={form.errors.description} />
+                    )}
+                    {isCat && (
+                        <Input label="Discount on all items of this category (%)" value={form.data.discount_percent} onChange={(e) => form.setData('discount_percent', e.target.value.replace(/[^0-9.]/g, ''))} error={form.errors.discount_percent}
+                            hint="Applied automatically to every item of this category at the counter. The cashier can still change it on a bill. 0 = no discount." />
                     )}
                     <div className="flex justify-end gap-2 pt-2">
                         <Button variant="secondary" onClick={() => setEditing(null)}>Cancel</Button>

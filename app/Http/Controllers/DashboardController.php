@@ -109,11 +109,20 @@ class DashboardController extends Controller
                 'accounts' => \App\Models\Account::where('is_active', true)->get()->map(fn ($a) => ['id' => $a->id, 'name' => $a->name, 'type' => $a->type, 'balance' => $a->balance()]),
                 'expenses_month' => (float) \App\Models\Expense::where('expense_date', '>=', now()->startOfMonth()->toDateString())->sum('amount'),
                 'doctor_payable' => collect(app(\App\Services\Pharmacy\PharmacyReports::class)->doctorPayable())->sum('payable'),
-                'supplier_due' => (float) \App\Models\Purchase::where('payment_status', '!=', 'paid')->sum(DB::raw('grand_total - paid_amount')),
+                'supplier_due' => (float) app(\App\Services\Pharmacy\PharmacyReports::class)->supplierAging()['total'],
                 'month_net' => app(\App\Services\Pharmacy\PharmacyReports::class)->combined(now()->startOfMonth(), now())['summary']['net'],
             ];
         }
 
-        return Inertia::render('Dashboard', compact('stats', 'chart', 'topProducts', 'lowStock', 'paymentMix', 'recent', 'branchCompare', 'pharmacy'));
+        // counter staff (no report access) do not see monthly sales and profit
+        $finance = \Illuminate\Support\Facades\Gate::allows('reports.view');
+        if (! $finance) {
+            $stats['month_sales'] = $stats['month_profit'] = $stats['month_returns'] = null;
+            if ($pharmacy) {
+                $pharmacy['month_net'] = null;
+            }
+        }
+
+        return Inertia::render('Dashboard', compact('stats', 'chart', 'topProducts', 'lowStock', 'paymentMix', 'recent', 'branchCompare', 'pharmacy', 'finance'));
     }
 }

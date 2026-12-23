@@ -119,6 +119,8 @@ class ClinicService
                 'prescription' => $data['prescription'] ?? null,
                 'advice' => $data['advice'] ?? null,
                 'follow_up_date' => $data['follow_up_date'] ?? null,
+                'med_tablets' => $data['med_tablets'] ?? null,
+                'med_syrup_ml' => $data['med_syrup_ml'] ?? null,
             ]);
             if ($visit->sale_id) {
                 \App\Models\Sale::whereKey($visit->sale_id)->update(['clinic_visit_id' => $visit->id]);
