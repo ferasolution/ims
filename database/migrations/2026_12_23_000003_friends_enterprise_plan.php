@@ -1,13 +1,10 @@
 <?php
 
-use App\Services\Pharmacy\TransactionReset;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Friends Homoeo Store go-live:
- * 1. a plan without the 10,000 product limit (they carry ~12,000 items),
- * 2. clear every practice entry but keep the inventory exactly as they set it.
+ * Friends Homoeo Store: a plan without the 10,000 product limit (they carry ~12,000 items).
  */
 return new class extends Migration
 {
@@ -28,7 +25,6 @@ return new class extends Migration
         }
         DB::table('tenants')->where('id', $t->id)->update(['plan_id' => $planId, 'updated_at' => now()]);
 
-        app(TransactionReset::class)->runKeepStock($t->id);
     }
 
     public function down(): void {}
