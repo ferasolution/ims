@@ -107,8 +107,8 @@ export default function ClinicVisitShow({ visit }) {
                     {(visit.med_tablets || visit.med_syrup_ml) && (
                         <div className="mb-2">
                             <div className="text-xs uppercase">Medicines given</div>
-                            {visit.med_tablets && <div>Tablets: {visit.med_tablets}</div>}
-                            {visit.med_syrup_ml && <div>Syrup / liquid: {visit.med_syrup_ml} ML</div>}
+                            {visit.med_tablets && <Row l={`Tablets: ${visit.med_tablets}${Number(visit.med_tablets_rate) > 0 ? ` × ${Number(visit.med_tablets_qty)} @ ${fmt(visit.med_tablets_rate)}` : ''}`} v={Number(visit.med_tablets_rate) > 0 ? fmt(Number(visit.med_tablets_qty) * Number(visit.med_tablets_rate)) : ''} />}
+                            {visit.med_syrup_ml && <Row l={`Syrup / liquid: ${visit.med_syrup_ml} ML${Number(visit.med_syrup_rate) > 0 ? ` × ${Number(visit.med_syrup_qty)} @ ${fmt(visit.med_syrup_rate)}` : ''}`} v={Number(visit.med_syrup_rate) > 0 ? fmt(Number(visit.med_syrup_qty) * Number(visit.med_syrup_rate)) : ''} />}
                         </div>
                     )}
                     {visit.fee > 0 && <Row l="Consultation fee" v={fmt(visit.fee)} />}

@@ -121,6 +121,10 @@ class ClinicService
                 'follow_up_date' => $data['follow_up_date'] ?? null,
                 'med_tablets' => $data['med_tablets'] ?? null,
                 'med_syrup_ml' => $data['med_syrup_ml'] ?? null,
+                'med_tablets_qty' => ! empty($data['med_tablets']) ? ($data['med_tablets_qty'] ?? null) : null,
+                'med_tablets_rate' => ! empty($data['med_tablets']) ? ($data['med_tablets_rate'] ?? null) : null,
+                'med_syrup_qty' => ! empty($data['med_syrup_ml']) ? ($data['med_syrup_qty'] ?? null) : null,
+                'med_syrup_rate' => ! empty($data['med_syrup_ml']) ? ($data['med_syrup_rate'] ?? null) : null,
             ]);
             if ($visit->sale_id) {
                 \App\Models\Sale::whereKey($visit->sale_id)->update(['clinic_visit_id' => $visit->id]);
@@ -173,6 +177,14 @@ class ClinicService
     }
 
     /** Builds the medicine sale, totals and split. Returns visit columns. */
+    public static function looseCharge(array $d): float
+    {
+        $t = ! empty($d['med_tablets']) ? (float) ($d['med_tablets_qty'] ?? 0) * (float) ($d['med_tablets_rate'] ?? 0) : 0;
+        $s = ! empty($d['med_syrup_ml']) ? (float) ($d['med_syrup_qty'] ?? 0) * (float) ($d['med_syrup_rate'] ?? 0) : 0;
+
+        return round($t + $s, 2);
+    }
+
     protected function bill(array $data, ?Doctor $doctor, $at, string $visitNo): array
     {
         $settings = app(Tenancy::class)->tenant()->allSettings();
@@ -197,6 +209,8 @@ class ClinicService
             $medicineCost = (float) $sale->cost_total;
         }
 
+        // loose clinic medicine (tablets / syrup) charged by quantity x rate
+        $medicineTotal = round($medicineTotal + self::looseCharge($data), 2);
         $discount = min(round((float) ($data['discount'] ?? 0), 2), $fee + $medicineTotal);
         $total = round($fee + $medicineTotal - $discount, 2);
         $paid = round((float) ($data['paid_amount'] ?? $total), 2);

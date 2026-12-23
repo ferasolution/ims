@@ -44,6 +44,7 @@ export default function ClinicDesk({ branch, doctors, myDoctorId, customers, pro
         complaint: '', doctor_notes: '', prescription: '', advice: '', follow_up_date: '',
         items: [], discount: '', payment_method: 'cash',
         med_tablet: false, med_tablets: '', med_syrup: false, med_syrup_ml: '',
+        med_tablets_qty: '1', med_tablets_rate: '', med_syrup_qty: '1', med_syrup_rate: '',
     });
     const [discType, setDiscType] = useState('amount');
     const doctor = mode === 'counter' ? null : doctors.find((d) => String(d.id) === String(data.doctor_id));
@@ -72,7 +73,9 @@ export default function ClinicDesk({ branch, doctors, myDoctorId, customers, pro
     };
     const upd = (key, patch) => setData('items', data.items.map((i) => (i.key === key ? { ...i, ...patch } : i)));
     const lineTotal = (i) => (i.mode === 'loose' ? Number(i.loose_qty || 0) : Number(i.quantity || 0)) * Number(i.unit_price || 0);
-    const meds = data.items.reduce((a, i) => a + lineTotal(i), 0);
+    const tabAmt = data.med_tablet ? Number(data.med_tablets_qty || 0) * Number(data.med_tablets_rate || 0) : 0;
+    const syrAmt = data.med_syrup ? Number(data.med_syrup_qty || 0) * Number(data.med_syrup_rate || 0) : 0;
+    const meds = data.items.reduce((a, i) => a + lineTotal(i), 0) + tabAmt + syrAmt;
     const fee = doctor ? Number(data.fee || 0) : 0;
     const discInput = Number(data.discount || 0);
     const discAmount = Math.min(fee + meds, discType === 'percent' ? Math.round(((fee + meds) * Math.min(discInput, 100)) / 100 * 100) / 100 : discInput);
@@ -145,7 +148,9 @@ export default function ClinicDesk({ branch, doctors, myDoctorId, customers, pro
         <Card title="Bill">
             <div className="space-y-2 text-sm">
                 {doctor && <div className="flex justify-between"><span className="text-slate-600">Consultation fee</span><span>{fmt(fee)}</span></div>}
-                {meds > 0 && <div className="flex justify-between"><span className="text-slate-600">Medicine</span><span>{fmt(meds)}</span></div>}
+                {tabAmt > 0 && <div className="flex justify-between"><span className="text-slate-600">Tablets {data.med_tablets} × {Number(data.med_tablets_qty)}</span><span>{fmt(tabAmt)}</span></div>}
+                {syrAmt > 0 && <div className="flex justify-between"><span className="text-slate-600">Syrup {data.med_syrup_ml} ML × {Number(data.med_syrup_qty)}</span><span>{fmt(syrAmt)}</span></div>}
+                {meds - tabAmt - syrAmt > 0 && <div className="flex justify-between"><span className="text-slate-600">Medicine</span><span>{fmt(meds - tabAmt - syrAmt)}</span></div>}
                 <div className="flex items-center justify-between gap-2">
                     <span className="text-slate-600">Discount</span>
                     <div className="flex items-center gap-1.5">
@@ -277,7 +282,7 @@ export default function ClinicDesk({ branch, doctors, myDoctorId, customers, pro
 
                     {mode === 'checkout' && (
                         <Card title={<span className="flex items-center gap-2"><Pill className="h-4 w-4" /> Medicines</span>}>
-                            <p className="mb-4 text-xs text-slate-500">Loose medicine given at the clinic. No name or price, only how much was given.</p>
+                            <p className="mb-4 text-xs text-slate-500">Loose medicine given at the clinic, no medicine name. Choose how much was given, how many packs / bottles and the rate. The amount is added to the bill with the consultation fee.</p>
                             <div className="grid gap-4 sm:grid-cols-2">
                                 <div className={cx('rounded-xl border-2 p-4', data.med_tablet ? 'border-sky-500 bg-sky-50/50' : 'border-slate-200')}>
                                     <label className="flex items-center gap-2 font-semibold text-slate-800"><input type="checkbox" className="h-4 w-4" checked={data.med_tablet} onChange={(e) => setData((f) => ({ ...f, med_tablet: e.target.checked, med_tablets: e.target.checked ? (f.med_tablets || '1') : '' }))} /> Tablets</label>
@@ -289,6 +294,13 @@ export default function ClinicDesk({ branch, doctors, myDoctorId, customers, pro
                                         </div>
                                     )}
                                     {data.med_tablet && <div className="mt-2 text-xs text-slate-500">{data.med_tablets} tablet{data.med_tablets === '1' ? '' : 's'}</div>}
+                                    {data.med_tablet && (
+                                        <div className="mt-3 grid grid-cols-3 items-end gap-2">
+                                            <Input label="Packs" value={data.med_tablets_qty} onChange={(e) => setData('med_tablets_qty', e.target.value.replace(/[^0-9.]/g, ''))} />
+                                            <Input label="Rate (Rs)" value={data.med_tablets_rate} placeholder="0" onChange={(e) => setData('med_tablets_rate', e.target.value.replace(/[^0-9.]/g, ''))} />
+                                            <div className="pb-2 text-right text-sm font-bold">{fmt(tabAmt)}</div>
+                                        </div>
+                                    )}
                                 </div>
                                 <div className={cx('rounded-xl border-2 p-4', data.med_syrup ? 'border-sky-500 bg-sky-50/50' : 'border-slate-200')}>
                                     <label className="flex items-center gap-2 font-semibold text-slate-800"><input type="checkbox" className="h-4 w-4" checked={data.med_syrup} onChange={(e) => setData((f) => ({ ...f, med_syrup: e.target.checked, med_syrup_ml: e.target.checked ? (f.med_syrup_ml || '5') : '' }))} /> Syrup / liquid (ML)</label>
@@ -300,6 +312,13 @@ export default function ClinicDesk({ branch, doctors, myDoctorId, customers, pro
                                         </div>
                                     )}
                                     {data.med_syrup && <div className="mt-2 text-xs text-slate-500">{data.med_syrup_ml} ML</div>}
+                                    {data.med_syrup && (
+                                        <div className="mt-3 grid grid-cols-3 items-end gap-2">
+                                            <Input label="Bottles" value={data.med_syrup_qty} onChange={(e) => setData('med_syrup_qty', e.target.value.replace(/[^0-9.]/g, ''))} />
+                                            <Input label="Rate (Rs)" value={data.med_syrup_rate} placeholder="0" onChange={(e) => setData('med_syrup_rate', e.target.value.replace(/[^0-9.]/g, ''))} />
+                                            <div className="pb-2 text-right text-sm font-bold">{fmt(syrAmt)}</div>
+                                        </div>
+                                    )}
                                 </div>
                             </div>
                             {(errors.med_tablets || errors.med_syrup_ml) && <p className="mt-2 text-sm text-rose-600">{errors.med_tablets || errors.med_syrup_ml}</p>}

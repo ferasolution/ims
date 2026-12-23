@@ -386,12 +386,13 @@ class PharmacyTest extends TestCase
         $v = ClinicVisit::latest('id')->first();
         app(Tenancy::class)->set(null);
         $this->get($this->s.'/pharmacy/clinic/'.$v->id.'/checkout')->assertOk();
-        $this->post($this->s.'/pharmacy/clinic/'.$v->id.'/complete', ['fee' => 500, 'items' => [], 'med_tablets' => 4, 'med_syrup_ml' => 30, 'payment_method' => 'cash'])->assertSessionHasNoErrors();
+        $this->post($this->s.'/pharmacy/clinic/'.$v->id.'/complete', ['fee' => 500, 'items' => [], 'med_tablets' => 4, 'med_syrup_ml' => 30, 'med_syrup_qty' => 3, 'med_syrup_rate' => 600, 'payment_method' => 'cash'])->assertSessionHasNoErrors();
         $this->tenantScope();
         $v->refresh();
         $this->assertSame(4, (int) $v->med_tablets);
         $this->assertSame(30, (int) $v->med_syrup_ml);
-        $this->assertEquals(500, $v->total);
+        $this->assertEquals(2300, $v->total); // fee 500 + 3 bottles x 600
+        $this->assertEquals(1800, $v->medicine_total);
         $this->assertNull($v->sale_id);
         app(Tenancy::class)->set(null);
         $this->get($this->s.'/pharmacy/clinic/'.$v->id)->assertOk();
