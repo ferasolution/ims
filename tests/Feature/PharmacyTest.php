@@ -362,7 +362,7 @@ class PharmacyTest extends TestCase
         $this->assertEquals(15, \App\Models\Category::find($product->category_id)->discount_percent);
         app(Tenancy::class)->set(null);
         $this->get($this->s.'/pos')->assertOk();
-        $sale = $this->postJson($this->s.'/pos', ['items' => [['product_id' => $product->id, 'quantity' => 1, 'unit_price' => $product->price, 'discount_amount' => 50]], 'payment_method' => 'cash'])->assertOk();
+        $sale = $this->postJson($this->s.'/pos', ['items' => [['product_id' => $product->id, 'quantity' => 1, 'unit_price' => $product->price, 'discount_amount' => 50]], 'payment_method' => 'cash', 'paid_amount' => $product->price])->assertOk();
         $this->assertEqualsWithDelta($product->price - 50, $sale->json('sale.grand_total'), 0.01);
         $this->assertEqualsWithDelta(50 / $product->price * 100, $sale->json('sale.items.0.discount_percent'), 0.02);
 
