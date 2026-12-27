@@ -397,6 +397,23 @@ class PharmacyTest extends TestCase
         app(Tenancy::class)->set(null);
         $this->get($this->s.'/pharmacy/clinic/'.$v->id)->assertOk();
 
+        // loose medicine straight from the desk, no doctor and no fee
+        $this->post($this->s.'/pharmacy/clinic', ['items' => [], 'med_tablets' => 30, 'med_tablets_qty' => 2, 'med_tablets_rate' => 250, 'payment_method' => 'cash'])->assertSessionHasNoErrors();
+        $this->tenantScope();
+        $loose = ClinicVisit::latest('id')->first();
+        $this->assertNull($loose->doctor_id);
+        $this->assertSame('counter', $loose->type);
+        $this->assertEquals(500, $loose->total);
+        $this->assertSame(30, (int) $loose->med_tablets);
+        app(Tenancy::class)->set(null);
+        $this->post($this->s.'/pharmacy/clinic', ['items' => [], 'payment_method' => 'cash'])->assertSessionHasErrors('items');
+
+        // market purchase is unpaid (supplier balance) unless ticked
+        $this->postJson($this->s.'/pharmacy/market-purchase', ['product_id' => $product->id, 'quantity' => 1, 'unit_cost' => 120])->assertOk();
+        $this->tenantScope();
+        $this->assertSame('unpaid', \App\Models\Purchase::latest('id')->first()->payment_status);
+        app(Tenancy::class)->set(null);
+
         // counter staff do not get monthly sales / profit
         $this->as('counter@friendshomoeo.com');
         $page = $this->get($this->s.'/dashboard')->assertOk()->viewData('page')['props'];

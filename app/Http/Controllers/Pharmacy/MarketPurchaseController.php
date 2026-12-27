@@ -41,7 +41,7 @@ class MarketPurchaseController extends Controller
                     ? Supplier::where('is_local', true)->orderBy('id')->first()
                     : Supplier::firstOrCreate(['name' => ($data['supplier_name'] ?? null) ?: 'Local Market'], ['is_local' => true, 'company' => ($data['supplier_name'] ?? null) ?: 'Local Market']));
             $total = round($data['quantity'] * $data['unit_cost'], 2);
-            $paid = ($data['paid'] ?? true) ? $total : 0;
+            $paid = ($data['paid'] ?? false) ? $total : 0; // unpaid unless ticked: goes to the supplier balance
             $purchase = Purchase::create([
                 'branch_id' => $this->branchId(), 'supplier_id' => $supplier->id, 'user_id' => auth()->id(),
                 'reference' => DocumentNumber::next(Purchase::class, 'reference', 'MKT'),

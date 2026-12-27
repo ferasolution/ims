@@ -118,8 +118,8 @@ class ClinicController extends Controller
             'doctor_notes' => ['nullable', 'string', 'max:4000'],
             'advice' => ['nullable', 'string', 'max:4000'],
             'follow_up_date' => ['nullable', 'date', 'after_or_equal:today'],
-            'med_tablets' => ['nullable', 'integer', 'min:1', 'max:100'],
-            'med_syrup_ml' => ['nullable', 'integer', 'min:1', 'max:1000'],
+            'med_tablets' => ['nullable', 'integer', 'min:1', 'max:5000'],
+            'med_syrup_ml' => ['nullable', 'integer', 'min:1', 'max:5000'],
             'med_tablets_qty' => ['nullable', 'numeric', 'min:0', 'max:1000'],
             'med_tablets_rate' => ['nullable', 'numeric', 'min:0'],
             'med_syrup_qty' => ['nullable', 'numeric', 'min:0', 'max:1000'],
@@ -197,6 +197,12 @@ class ClinicController extends Controller
             'discount' => ['nullable', 'numeric', 'min:0'],
             'payment_method' => ['required', 'in:cash,card,bank,mobile'],
             'paid_amount' => ['nullable', 'numeric', 'min:0'],
+            'med_tablets' => ['nullable', 'integer', 'min:1', 'max:5000'],
+            'med_syrup_ml' => ['nullable', 'integer', 'min:1', 'max:5000'],
+            'med_tablets_qty' => ['nullable', 'numeric', 'min:0', 'max:1000'],
+            'med_tablets_rate' => ['nullable', 'numeric', 'min:0'],
+            'med_syrup_qty' => ['nullable', 'numeric', 'min:0', 'max:1000'],
+            'med_syrup_rate' => ['nullable', 'numeric', 'min:0'],
         ]);
         if (empty($data['customer_id']) && empty($data['patient_name'])) {
             $data['patient_name'] = 'Walk-in patient';

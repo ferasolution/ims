@@ -164,6 +164,12 @@ class ClinicService
                 'visit_date' => $at,
                 'complaint' => $data['complaint'] ?? null,
                 'prescription' => $data['prescription'] ?? null,
+                'med_tablets' => $data['med_tablets'] ?? null,
+                'med_syrup_ml' => $data['med_syrup_ml'] ?? null,
+                'med_tablets_qty' => ! empty($data['med_tablets']) ? ($data['med_tablets_qty'] ?? null) : null,
+                'med_tablets_rate' => ! empty($data['med_tablets']) ? ($data['med_tablets_rate'] ?? null) : null,
+                'med_syrup_qty' => ! empty($data['med_syrup_ml']) ? ($data['med_syrup_qty'] ?? null) : null,
+                'med_syrup_rate' => ! empty($data['med_syrup_ml']) ? ($data['med_syrup_rate'] ?? null) : null,
                 'created_at' => $at,
                 'updated_at' => $at,
             ], fn ($v) => $v !== null));
@@ -191,8 +197,9 @@ class ClinicService
         $userId = $data['user_id'] ?? auth()->id();
         $fee = $doctor ? round((float) ($data['fee'] ?? $doctor->fee), 2) : 0.0;
         $items = array_values(array_filter($data['items'] ?? [], fn ($i) => (float) ($i['quantity'] ?? $i['loose_qty'] ?? 0) > 0));
-        if (! $doctor && ! $items) {
-            throw ValidationException::withMessages(['items' => 'Add medicine, or select the doctor who saw the patient.']);
+        $loose = ! empty($data['med_tablets']) || ! empty($data['med_syrup_ml']);
+        if (! $doctor && ! $items && ! $loose) {
+            throw ValidationException::withMessages(['items' => 'Choose the loose medicine given (tablets or drops), or select the doctor who saw the patient.']);
         }
 
         $sale = null;

@@ -296,7 +296,7 @@ export default function Pos({ categories, customers, products: initial, pharmacy
                         </div>
                         <ScanButton onClick={() => setScan(true)} className="!py-2.5" />
                         {pharmacy?.can_purchase && (
-                            <Button variant="secondary" icon={Store} className="!py-2.5" onClick={() => { setMarketErr(null); setMarket({ product: null, search: '', supplier_id: pharmacy.local_suppliers.find((x) => x.is_local)?.id ?? '', supplier_name: '', quantity: 1, unit_cost: '', batch_no: '', exp_date: '', paid: true }); }}>
+                            <Button variant="secondary" icon={Store} className="!py-2.5" onClick={() => { setMarketErr(null); setMarket({ product: null, search: '', supplier_id: pharmacy.local_suppliers.find((x) => x.is_local)?.id ?? '', supplier_name: '', quantity: 1, unit_cost: '', cost_mode: 'rs', cost_pct: '', batch_no: '', exp_date: '', paid: false }); }}>
                                 Market purchase
                             </Button>
                         )}
@@ -600,11 +600,31 @@ export default function Pos({ categories, customers, products: initial, pharmacy
                                     </div>
                                     {!market.supplier_id && <div><label className="label">New supplier name</label><input className="input" value={market.supplier_name} onChange={(e) => setMarket((m) => ({ ...m, supplier_name: e.target.value }))} placeholder="e.g. Saddar market store" /></div>}
                                     <div><label className="label">Quantity (packs)</label><input className="input" value={market.quantity} onChange={(e) => setMarket((m) => ({ ...m, quantity: e.target.value }))} /></div>
-                                    <div><label className="label">Cost per pack</label><input className="input" value={market.unit_cost} onChange={(e) => setMarket((m) => ({ ...m, unit_cost: e.target.value }))} /></div>
+                                    <div>
+                                        <div className="flex items-center justify-between">
+                                            <label className="label">{market.cost_mode === 'pct' ? 'Bought at % off sale price' : 'Cost per pack'}</label>
+                                            <div className="mb-1 flex rounded bg-slate-100 p-0.5 text-xs font-bold">
+                                                {[['rs', sym], ['pct', '%']].map(([k, l]) => (
+                                                    <button key={k} type="button" onClick={() => setMarket((m) => ({ ...m, cost_mode: k }))} className={cx('rounded px-2 py-0.5', market.cost_mode === k ? 'bg-white text-brand-700 shadow-xs' : 'text-slate-500')}>{l}</button>
+                                                ))}
+                                            </div>
+                                        </div>
+                                        {market.cost_mode === 'pct' ? (
+                                            <>
+                                                <input className="input" placeholder="e.g. 35" value={market.cost_pct} onChange={(e) => {
+                                                    const pct = e.target.value.replace(/[^0-9.]/g, '');
+                                                    setMarket((m) => ({ ...m, cost_pct: pct, unit_cost: pct === '' ? '' : String(Math.round(Number(m.product.price) * (1 - Math.min(Number(pct), 100) / 100) * 100) / 100) }));
+                                                }} />
+                                                <p className="mt-1 text-xs text-slate-500">Sale price {fmt(market.product.price)} − {Number(market.cost_pct || 0)}% = cost <b>{fmt(market.unit_cost || 0)}</b> per pack</p>
+                                            </>
+                                        ) : (
+                                            <input className="input" value={market.unit_cost} onChange={(e) => setMarket((m) => ({ ...m, unit_cost: e.target.value }))} />
+                                        )}
+                                    </div>
                                     <div><label className="label">Batch no.</label><input className="input" value={market.batch_no} onChange={(e) => setMarket((m) => ({ ...m, batch_no: e.target.value }))} /></div>
                                     <div><label className="label">Expiry</label><input type="date" className="input" value={market.exp_date} onChange={(e) => setMarket((m) => ({ ...m, exp_date: e.target.value }))} /></div>
                                 </div>
-                                <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={market.paid} onChange={(e) => setMarket((m) => ({ ...m, paid: e.target.checked }))} /> Paid in cash now (untick to add to the supplier balance)</label>
+                                <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={market.paid} onChange={(e) => setMarket((m) => ({ ...m, paid: e.target.checked }))} /> Paid in cash now (leave unticked to add it to the supplier balance)</label>
                             </>
                         )}
                         {marketErr && <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{marketErr}</p>}
