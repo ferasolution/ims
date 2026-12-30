@@ -123,7 +123,10 @@ class PurchaseController extends Controller
         $this->guardBranch($purchase->branch_id);
         $purchase->load(['items.product:id,name,sku', 'supplier', 'branch:id,name,address,phone', 'user:id,name', 'payments.user:id,name']);
 
-        return Inertia::render('Purchases/Show', ['purchase' => $purchase]);
+        $owner = $this->tenant()->isPharmacy() && auth()->user()->isOwner();
+
+        return Inertia::render('Purchases/Show', ['purchase' => $purchase,
+            'suppliers' => $owner ? Supplier::orderBy('name')->get(['id', 'name', 'company']) : []]);
     }
 
     public function receive(Purchase $purchase, StockService $stock)

@@ -46,6 +46,7 @@ class HandleInertiaRequests extends Middleware
                 'role' => $user->role?->name ?? ($user->is_platform_admin ? 'Platform Owner' : null),
                 'is_platform_admin' => (bool) $user->is_platform_admin,
                 'all_branches' => $user->canAccessAllBranches(),
+                'is_owner' => $user->isOwner(),
             ],
             'permissions' => $user->permissionList(),
         ];

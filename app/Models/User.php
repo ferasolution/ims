@@ -57,6 +57,12 @@ class User extends Authenticatable
         return $this->role->is_admin ? Role::allPermissions() : ($this->role->permissions ?? []);
     }
 
+    /** Shop owner (admin role): the only one who may undo or correct posted entries. */
+    public function isOwner(): bool
+    {
+        return (bool) $this->role?->is_admin;
+    }
+
     public function canAccessAllBranches(): bool
     {
         return (bool) ($this->role?->is_admin || $this->role?->all_branches);

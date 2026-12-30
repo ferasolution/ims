@@ -8,14 +8,14 @@ import Flash from '@/Components/Flash';
 import Receipt, { printReceipt } from '@/Components/Receipt';
 import { ScanButton, ScannerModal } from '@/Components/Scanner';
 import { Button, Modal, cx } from '@/Components/ui';
-import { qty, useCurrency } from '@/lib/format';
+import { qty, useCurrency, usePermissions } from '@/lib/format';
 import { saleMessage, waLink } from '@/lib/whatsapp';
 import { router } from '@inertiajs/react';
 
 const METHODS = [
     { value: 'cash', label: 'Cash', icon: Banknote },
     { value: 'card', label: 'Card', icon: CreditCard },
-    { value: 'mobile', label: 'Mobile / Wallet', icon: Smartphone },
+    { value: 'mobile', label: 'Wallet payment', icon: Smartphone },
     { value: 'bank', label: 'Bank transfer', icon: Landmark },
 ];
 
@@ -98,6 +98,20 @@ export default function Pos({ categories, customers, products: initial, pharmacy
     };
 
     const label = (p) => [p.name, p.potency].filter(Boolean).join(' ');
+    const can = usePermissions();
+    // rate can be changed on the bill; with product rights it can also be saved as the new rate
+    const setRate = (key, v) => setCart((c) => c.map((i) => (i.key === key ? { ...i, orig_price: i.orig_price ?? i.unit_price, unit_price: v.replace(/[^0-9.]/g, '').slice(0, 10) } : i)));
+    const fixRate = (key) => setCart((c) => c.map((i) => (i.key === key ? { ...i, unit_price: Number(i.unit_price) || 0 } : i)));
+    const saveRate = async (i) => {
+        try {
+            await axios.post(route('ph.pos.price'), { product_id: i.product_id, price: Number(i.unit_price) || 0, mode: i.mode === 'loose' ? 'loose' : 'pack' });
+            setCart((c) => c.map((x) => (x.key === i.key ? { ...x, orig_price: undefined } : x)));
+            setProducts((list) => list.map((x) => (x.id === i.product_id ? { ...x, [i.mode === 'loose' ? 'loose_price' : 'price']: Number(i.unit_price) } : x)));
+            flash('New rate saved for this item');
+        } catch (e) {
+            flash(e.response?.data?.message || 'Could not save the rate', 'error');
+        }
+    };
     const catDisc = () => ''; // category % is the purchase discount (sets cost), not a customer discount
     const lineDiscPayload = (i) => (i.dtype === 'amt' ? { discount_amount: Number(i.disc) || 0 } : { discount_percent: Number(i.disc) || 0 });
 
@@ -147,14 +161,23 @@ export default function Pos({ categories, customers, products: initial, pharmacy
         setMarketBusy(true);
         setMarketErr(null);
         try {
+            const isNew = !!market.product.isNew;
             const { data } = await axios.post(route('ph.market.store'), {
-                product_id: market.product.id, supplier_id: market.supplier_id || null, supplier_name: market.supplier_name || null,
+                product_id: isNew ? null : market.product.id,
+                new_name: isNew ? market.product.name : null, new_price: isNew ? market.new_price : null, new_category_id: isNew ? market.new_category_id || null : null,
+                supplier_id: market.supplier_id || null, supplier_name: market.supplier_name || null,
                 quantity: market.quantity, unit_cost: market.unit_cost, batch_no: market.batch_no || null, exp_date: market.exp_date || null,
                 paid: market.paid, payment_method: 'cash',
             });
-            setProducts((list) => list.map((x) => (x.id === data.product.id ? { ...x, stock: data.product.stock } : x)));
-            flash(`${data.purchase} booked to supplier, stock added`);
-            add({ ...market.product, stock: data.product.stock });
+            if (isNew) {
+                setProducts((list) => [data.product, ...list]);
+                flash(`${data.product.name} added to products, ${data.purchase} booked`);
+                add({ ...data.product, stock: Number(data.product.stock) });
+            } else {
+                setProducts((list) => list.map((x) => (x.id === data.product.id ? { ...x, stock: data.product.stock } : x)));
+                flash(`${data.purchase} booked to supplier, stock added`);
+                add({ ...market.product, stock: data.product.stock });
+            }
             setMarket(null);
         } catch (e) {
             const errs = e.response?.data?.errors;
@@ -393,7 +416,15 @@ export default function Pos({ categories, customers, products: initial, pharmacy
                                             <div className="text-sm leading-snug font-semibold break-words text-slate-800">{i.name}</div>
                                             <div className="text-xs text-slate-500">
                                                 {i.mode === 'loose' && <span className="mr-1 rounded bg-sky-50 px-1 font-semibold text-sky-700">Loose {qty(i.quantity)} {i.loose_unit}</span>}
-                                                {fmt(i.unit_price)}{i.mode === 'loose' ? `/${i.loose_unit}` : ''} {i.tax_rate > 0 && <span className="text-slate-400">+ tax</span>}
+                                                <span className="mr-1">Rate {sym}</span>
+                                                <input className="w-16 rounded border border-slate-300 px-1.5 py-0.5 text-right text-xs font-semibold text-slate-700" value={i.unit_price} onChange={(e) => setRate(i.key, e.target.value)} onBlur={() => fixRate(i.key)} title="Change the rate for this bill" />
+                                                {i.mode === 'loose' ? `/${i.loose_unit}` : ''} {i.tax_rate > 0 && <span className="text-slate-400">+ tax</span>}
+                                                {i.orig_price !== undefined && Number(i.orig_price) !== Number(i.unit_price) && (
+                                                    <span className="ml-1">
+                                                        <span className="text-slate-400 line-through">{fmt(i.orig_price)}</span>
+                                                        {can('products.edit') && <button type="button" className="ml-1 font-semibold text-brand-600 hover:underline" onClick={() => saveRate(i)}>Save as new rate</button>}
+                                                    </span>
+                                                )}
                                             </div>
                                             {i.batch && <div className="text-[11px] text-emerald-700">Batch {i.batch.no}{i.batch.exp ? ` · Exp ${shortDate(i.batch.exp)}` : ''}</div>}
                                             <div className="mt-1 flex items-center gap-1 text-xs">
@@ -582,6 +613,12 @@ export default function Pos({ categories, customers, products: initial, pharmacy
                                     const { data } = await axios.get(route('pos.lookup'), { params: { q: v } });
                                     setMarket((m) => (m && m.search === v ? { ...m, results: data.products } : m));
                                 }} />
+                                {market.search.trim().length > 1 && (
+                                    <button type="button" className="mt-2 w-full rounded-lg border border-dashed border-brand-300 bg-brand-50 px-3 py-2 text-left text-sm font-semibold text-brand-700 hover:bg-brand-100"
+                                        onClick={() => setMarket((m) => ({ ...m, product: { isNew: true, name: m.search.trim(), price: 0, cost_price: 0 }, new_price: '', new_category_id: '', unit_cost: '' }))}>
+                                        + Not in the list? Add "{market.search.trim()}" as a new medicine
+                                    </button>
+                                )}
                                 <ul className="mt-2 max-h-56 divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-200">
                                     {(market.results ?? products).slice(0, 30).map((p) => (
                                         <li key={p.id}><button className="flex w-full justify-between px-3 py-2 text-left text-sm hover:bg-slate-50" onClick={() => setMarket((m) => ({ ...m, product: p, unit_cost: Number(p.cost_price) || '' }))}><span>{label(p)}</span><span className="text-xs text-slate-500">{qty(p.stock)} in stock</span></button></li>
@@ -590,7 +627,19 @@ export default function Pos({ categories, customers, products: initial, pharmacy
                             </div>
                         ) : (
                             <>
-                                <div className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-sm"><b>{label(market.product)}</b><button className="text-xs text-brand-600" onClick={() => setMarket((m) => ({ ...m, product: null }))}>Change</button></div>
+                                <div className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-sm"><b>{label(market.product)}{market.product.isNew && <span className="ml-2 rounded bg-brand-100 px-1.5 text-xs text-brand-700">new medicine</span>}</b><button className="text-xs text-brand-600" onClick={() => setMarket((m) => ({ ...m, product: null }))}>Change</button></div>
+                                {market.product.isNew && (
+                                    <div className="grid grid-cols-2 gap-3 rounded-lg border border-brand-100 bg-brand-50/40 p-3">
+                                        <div><label className="label">Medicine name</label><input className="input" value={market.product.name} onChange={(e) => setMarket((m) => ({ ...m, product: { ...m.product, name: e.target.value } }))} /></div>
+                                        <div><label className="label">Selling price (per pack)</label><input className="input" value={market.new_price} onChange={(e) => setMarket((m) => ({ ...m, new_price: e.target.value.replace(/[^0-9.]/g, ''), product: { ...m.product, price: Number(e.target.value.replace(/[^0-9.]/g, '')) || 0 } }))} placeholder="e.g. 350" /></div>
+                                        <div className="col-span-2"><label className="label">Category (optional)</label>
+                                            <select className="input" value={market.new_category_id} onChange={(e) => setMarket((m) => ({ ...m, new_category_id: e.target.value }))}>
+                                                <option value="">None</option>
+                                                {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                                            </select>
+                                        </div>
+                                    </div>
+                                )}
                                 <div className="grid grid-cols-2 gap-3">
                                     <div><label className="label">Local supplier</label>
                                         <select className="input" value={market.supplier_id} onChange={(e) => setMarket((m) => ({ ...m, supplier_id: e.target.value }))}>
@@ -630,7 +679,7 @@ export default function Pos({ categories, customers, products: initial, pharmacy
                         {marketErr && <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{marketErr}</p>}
                         <div className="flex justify-end gap-2">
                             <Button variant="secondary" onClick={() => setMarket(null)} disabled={marketBusy}>Cancel</Button>
-                            <Button onClick={saveMarket} loading={marketBusy} disabled={!market.product || !Number(market.quantity)}>Book & add to cart</Button>
+                            <Button onClick={saveMarket} loading={marketBusy} disabled={!market.product || !Number(market.quantity) || (market.product.isNew && (!market.product.name?.trim() || market.new_price === ''))}>Book & add to cart</Button>
                         </div>
                     </div>
                 )}

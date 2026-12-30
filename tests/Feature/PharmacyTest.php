@@ -336,7 +336,9 @@ class PharmacyTest extends TestCase
         $this->post($this->s.'/pharmacy/customers/'.$c->id.'/payment', ['amount' => 1500, 'method' => 'cash', 'paid_on' => now()->toDateString()])->assertSessionHasNoErrors();
         $res = $this->get($this->s.'/pharmacy/customers/'.$c->id.'/statement')->assertOk();
         $rows = $res->viewData('page')['props']['rows'];
-        $this->assertSame('Opening balance', $rows[0]['type']);
+        // newest first: the payment on top, the opening balance at the bottom
+        $this->assertSame('Opening balance', end($rows)['type']);
+        $this->assertStringStartsWith('Received on account', $rows[0]['type']);
         $this->assertEquals(3500, $res->viewData('page')['props']['balance']);
         $this->tenantScope();
         $this->assertEquals(3500, Customer::ledgerBalance($c->id));
@@ -508,5 +510,80 @@ class PharmacyTest extends TestCase
         $this->assertGreaterThanOrEqual(500, $page['stats']['receivables']);
         $this->assertGreaterThanOrEqual(7823, $page['pharmacy']['supplier_due']);
         $this->assertTrue($page['tenant']['settings']['show_paisa']);
+    }
+
+    public function test_owner_corrections_new_market_medicine_rates_import_and_order_sheet(): void
+    {
+        $this->as();
+        $this->tenantScope();
+        $branchId = $this->owner->branch_id;
+        app(Tenancy::class)->set(null);
+
+        // medicine not in the system: created from the market purchase, then in stock
+        $res = $this->postJson($this->s.'/pharmacy/market-purchase', ['new_name' => 'Brand New Drops', 'new_price' => 400, 'quantity' => 2, 'unit_cost' => 300])
+            ->assertOk()->assertJsonPath('product.name', 'Brand New Drops');
+        $pid = $res->json('product.id');
+        $this->tenantScope();
+        $this->assertEquals(2, (float) Stock::where('product_id', $pid)->where('branch_id', $branchId)->value('quantity'));
+        $purchase = \App\Models\Purchase::where('reference', $res->json('purchase'))->firstOrFail();
+        $local = $purchase->supplier_id;
+        $other = Supplier::create(['name' => 'Right Supplier']);
+        app(Tenancy::class)->set(null);
+
+        // wrong supplier -> fixed; then the customer did not take it -> cancel puts stock back
+        $this->post($this->s.'/pharmacy/purchases/'.$purchase->id.'/supplier', ['supplier_id' => $other->id])->assertSessionHasNoErrors();
+        $this->tenantScope();
+        $this->assertEquals($other->id, $purchase->fresh()->supplier_id);
+        app(Tenancy::class)->set(null);
+        $this->post($this->s.'/pharmacy/purchases/'.$purchase->id.'/cancel')->assertRedirect();
+        $this->tenantScope();
+        $this->assertNull(\App\Models\Purchase::find($purchase->id));
+        $this->assertEquals(0, (float) Stock::where('product_id', $pid)->where('branch_id', $branchId)->value('quantity'));
+        $this->assertEquals(0, Supplier::ledgerBalance($other->id));
+        app(Tenancy::class)->set(null);
+
+        // supplier payment posted by mistake -> undo
+        $this->post($this->s.'/pharmacy/suppliers/'.$local.'/payment', ['amount' => 500, 'method' => 'cash', 'paid_on' => now()->toDateString()])->assertSessionHasNoErrors();
+        $this->tenantScope();
+        $before = Supplier::ledgerBalance($local);
+        $pay = \App\Models\Payment::where('payable_type', Supplier::class)->where('payable_id', $local)->latest('id')->firstOrFail();
+        $this->assertTrue(\App\Models\AccountEntry::where('source_type', \App\Models\Payment::class)->where('source_id', $pay->id)->exists());
+        app(Tenancy::class)->set(null);
+        $this->delete($this->s.'/pharmacy/payments/'.$pay->id)->assertSessionHasNoErrors();
+        $this->tenantScope();
+        $this->assertEquals($before + 500, Supplier::ledgerBalance($local));
+        $this->assertFalse(\App\Models\AccountEntry::where('source_type', \App\Models\Payment::class)->where('source_id', $pay->id)->exists());
+        app(Tenancy::class)->set(null);
+
+        // new rate from the POS
+        $this->postJson($this->s.'/pharmacy/pos/price', ['product_id' => $pid, 'price' => 450])->assertOk();
+        $this->tenantScope();
+        $this->assertEquals(450, (float) Product::find($pid)->price);
+        app(Tenancy::class)->set(null);
+
+        // bulk import: one update (by name), one new with stock
+        $csv = "name,company,category,cost,price,qty\nBrand New Drops,SBL,Drops,310,480,\nImported Tonic,SBL,Tonics,100,150,5\n";
+        $file = \Illuminate\Http\UploadedFile::fake()->createWithContent('rates.csv', $csv);
+        $this->post($this->s.'/products/import', ['file' => $file])->assertSessionHasNoErrors()->assertSessionHas('success');
+        $this->tenantScope();
+        $this->assertEquals(480, (float) Product::find($pid)->price);
+        $tonic = Product::where('name', 'Imported Tonic')->firstOrFail();
+        $this->assertEquals(5, (float) Stock::where('product_id', $tonic->id)->where('branch_id', $branchId)->value('quantity'));
+        $brand = \App\Models\Brand::where('name', 'SBL')->firstOrFail();
+        app(Tenancy::class)->set(null);
+        $this->get($this->s.'/products/import-template')->assertOk();
+
+        // order sheet by company
+        $page = $this->get($this->s.'/pharmacy/reorder?brand_id='.$brand->id)->assertOk()->viewData('page')['props'];
+        $this->assertGreaterThanOrEqual(2, $page['builder']['count']);
+
+        // only the owner can undo
+        $this->post($this->s.'/pharmacy/suppliers/'.$local.'/payment', ['amount' => 100, 'method' => 'cash', 'paid_on' => now()->toDateString()])->assertSessionHasNoErrors();
+        $this->tenantScope();
+        $pay2 = \App\Models\Payment::where('payable_type', Supplier::class)->where('payable_id', $local)->latest('id')->firstOrFail();
+        app(Tenancy::class)->set(null);
+        $this->as('counter@friendshomoeo.com');
+        $this->delete($this->s.'/pharmacy/payments/'.$pay2->id)->assertForbidden();
+        $this->post($this->s.'/stock/quick-edit')->assertForbidden();
     }
 }

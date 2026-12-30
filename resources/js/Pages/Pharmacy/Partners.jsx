@@ -1,4 +1,4 @@
-import { router, useForm } from '@inertiajs/react';
+import { router, useForm, usePage } from '@inertiajs/react';
 import { Plus, Trash2, HandCoins } from 'lucide-react';
 import { useState } from 'react';
 import AppLayout from '@/Layouts/AppLayout';
@@ -8,6 +8,7 @@ import { date, label, today, useCurrency, usePermissions } from '@/lib/format';
 export default function Partners({ partners, drawings, accounts }) {
     const fmt = useCurrency();
     const can = usePermissions();
+    const owner = !!usePage().props.auth?.user?.is_owner;
     const [rows, setRows] = useState(partners.filter((p) => p.is_active).map((p) => ({ id: p.id, name: p.name, role: p.role, share_percent: p.share_percent, phone: p.phone ?? '', agreement: p.agreement ?? '' })));
     const [errors, setErrors] = useState(null);
     const [draw, setDraw] = useState(false);
@@ -49,10 +50,10 @@ export default function Partners({ partners, drawings, accounts }) {
             </div>
             <Card title="Drawing history" padded={false} className="mt-6">
                 <Table>
-                    <thead className="bg-slate-50/70"><tr><th className="th">Date</th><th className="th">Partner</th><th className="th">From</th><th className="th">Note</th><th className="th text-right">Amount</th></tr></thead>
+                    <thead className="bg-slate-50/70"><tr><th className="th">Date</th><th className="th">Partner</th><th className="th">From</th><th className="th">Note</th><th className="th text-right">Amount</th>{owner && <th className="th" />}</tr></thead>
                     <tbody className="divide-y divide-slate-100">
-                        {drawings.map((x) => <tr key={x.id}><td className="td">{date(x.drawing_date)}</td><td className="td">{x.partner?.name}</td><td className="td">{x.account?.name}</td><td className="td text-slate-500">{x.note}</td><td className="td text-right font-semibold">{fmt(x.amount)}</td></tr>)}
-                        {!drawings.length && <tr><td colSpan={5} className="td text-slate-500">No drawings yet.</td></tr>}
+                        {drawings.map((x) => <tr key={x.id}><td className="td">{date(x.drawing_date)}</td><td className="td">{x.partner?.name}</td><td className="td">{x.account?.name}</td><td className="td text-slate-500">{x.note}</td><td className="td text-right font-semibold">{fmt(x.amount)}</td>{owner && <td className="td text-right"><button type="button" title="Remove this drawing" className="text-slate-400 hover:text-rose-600" onClick={() => confirm(`Remove drawing of ${fmt(x.amount)} for ${x.partner?.name}? The money goes back to ${x.account?.name}.`) && router.delete(route('ph.correct.drawing', x.id), { preserveScroll: true })}><Trash2 className="h-4 w-4" /></button></td>}</tr>)}
+                        {!drawings.length && <tr><td colSpan={6} className="td text-slate-500">No drawings yet.</td></tr>}
                     </tbody>
                 </Table>
             </Card>

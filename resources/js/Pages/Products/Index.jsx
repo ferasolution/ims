@@ -1,14 +1,16 @@
-import { Link, router } from '@inertiajs/react';
-import { Plus, Download, Printer, Package } from 'lucide-react';
+import { Link, router, useForm } from '@inertiajs/react';
+import { Plus, Download, Printer, Package, Upload } from 'lucide-react';
 import { useState } from 'react';
 import AppLayout from '@/Layouts/AppLayout';
-import { Badge, Button, Card, Empty, PageHeader, Pagination, SearchBox, Select, Table, applyFilter } from '@/Components/ui';
+import { Badge, Button, Card, Empty, Modal, PageHeader, Pagination, SearchBox, Select, Table, applyFilter } from '@/Components/ui';
 import { qty, useCurrency, usePermissions } from '@/lib/format';
 
 export default function ProductsIndex({ products, filters, categories, brands }) {
     const fmt = useCurrency();
     const can = usePermissions();
     const [selected, setSelected] = useState([]);
+    const [imp, setImp] = useState(false);
+    const imf = useForm({ file: null });
     const toggle = (id) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
 
     return (
@@ -24,6 +26,11 @@ export default function ProductsIndex({ products, filters, categories, brands })
                         <Button variant="secondary" icon={Download} onClick={() => (window.location.href = route('products.export'))}>
                             Export CSV
                         </Button>
+                        {can('products.create') && (
+                            <Button variant="secondary" icon={Upload} onClick={() => { imf.reset(); imf.clearErrors(); setImp(true); }}>
+                                Bulk import
+                            </Button>
+                        )}
                         {can('products.create') && (
                             <Button icon={Plus} href={route('products.create')}>
                                 Add product
@@ -98,6 +105,22 @@ export default function ProductsIndex({ products, filters, categories, brands })
                 )}
                 <Pagination meta={products} />
             </Card>
+        <Modal open={imp} onClose={() => !imf.processing && setImp(false)} title="Bulk import products" size="md">
+                <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); imf.post(route('products.import'), { forceFormData: true, preserveScroll: true, onSuccess: () => setImp(false) }); }}>
+                    <div className="space-y-2 rounded-lg bg-slate-50 px-3 py-3 text-sm text-slate-700">
+                        <p>Upload a company's rate list or your item list as an <b>Excel (.xlsx)</b> or <b>CSV</b> file. First row = column names:</p>
+                        <p className="font-mono text-xs">name, company, category, potency, cost, price, qty, batch, expiry</p>
+                        <p className="text-xs text-slate-500">Only <b>name</b> is required. If an item already exists (same code, barcode or name) its rates are updated, otherwise it is added. <b>qty</b> adds that much stock.</p>
+                        <a href={route('products.import.template')} className="inline-block text-xs font-semibold text-brand-600 hover:underline">Download sample file</a>
+                    </div>
+                    <input type="file" accept=".xlsx,.csv,.txt" className="input" onChange={(e) => imf.setData('file', e.target.files[0] ?? null)} />
+                    {imf.errors.file && <p className="text-sm text-rose-600">{imf.errors.file}</p>}
+                    <div className="flex justify-end gap-2">
+                        <Button variant="secondary" onClick={() => setImp(false)} disabled={imf.processing}>Cancel</Button>
+                        <Button type="submit" icon={Upload} loading={imf.processing} disabled={!imf.data.file}>Import</Button>
+                    </div>
+                </form>
+            </Modal>
         </AppLayout>
     );
 }

@@ -88,7 +88,7 @@ const PH_NAV = [
     ] },
     { title: 'Purchasing', items: [
         { label: 'Purchases', icon: ShoppingCart, route: 'purchases.index', perm: 'purchases.view', match: ['purchases.*'] },
-        { label: 'Reorder List', icon: ListChecks, route: 'ph.reorder.index', perm: 'purchases.view' },
+        { label: 'Orders & Reorder', icon: ListChecks, route: 'ph.reorder.index', perm: 'purchases.view' },
         { label: 'Suppliers', icon: Truck, route: 'suppliers.index', perm: 'suppliers.view', match: ['suppliers.*', 'ph.statement.supplier'] },
     ] },
     { title: 'Inventory', items: [

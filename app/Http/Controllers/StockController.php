@@ -78,6 +78,7 @@ class StockController extends Controller
     {
         $tid = $this->tenant()->id;
         abort_unless($this->tenant()->setting('stock_quick_edit', false), 403, 'Quick stock edit is switched off.');
+        abort_unless($request->user()->isOwner(), 403, 'Only the owner can edit stock here.');
         $data = $request->validate([
             'product_id' => ['required', \Illuminate\Validation\Rule::exists('products', 'id')->where('tenant_id', $tid)],
             'branch_id' => ['required', \Illuminate\Validation\Rule::exists('branches', 'id')->where('tenant_id', $tid)],
@@ -106,6 +107,7 @@ class StockController extends Controller
     /** Owner switches the quick stock edit on (while counting stock) or off (normal use). */
     public function toggleQuickEdit()
     {
+        abort_unless(auth()->user()->isOwner(), 403, 'Only the owner can switch quick stock edit.');
         $t = $this->tenant();
         $on = ! $t->setting('stock_quick_edit', false);
         $t->settings = array_merge($t->settings ?? [], ['stock_quick_edit' => $on]);

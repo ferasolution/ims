@@ -24,7 +24,11 @@ class MarketPurchaseController extends Controller
     {
         $tid = $this->tenant()->id;
         $data = $request->validate([
-            'product_id' => ['required', Rule::exists('products', 'id')->where('tenant_id', $tid)],
+            'product_id' => ['nullable', 'required_without:new_name', Rule::exists('products', 'id')->where('tenant_id', $tid)],
+            // medicine not in the system yet: created here, then bought and sold
+            'new_name' => ['nullable', 'required_without:product_id', 'string', 'max:191'],
+            'new_price' => ['nullable', 'required_with:new_name', 'numeric', 'min:0'],
+            'new_category_id' => ['nullable', Rule::exists('categories', 'id')->where('tenant_id', $tid)],
             'supplier_id' => ['nullable', Rule::exists('suppliers', 'id')->where('tenant_id', $tid)],
             'supplier_name' => ['nullable', 'string', 'max:120'],
             'quantity' => ['required', 'numeric', 'min:0.01'],
@@ -35,7 +39,20 @@ class MarketPurchaseController extends Controller
             'payment_method' => ['nullable', 'in:cash,bank,mobile'],
         ]);
 
-        $purchase = DB::transaction(function () use ($data, $stock, $accounts) {
+        $purchase = DB::transaction(function () use (&$data, $stock, $accounts) {
+            if (empty($data['product_id'])) {
+                $plan = $this->tenant()->plan;
+                if ($plan && Product::count() >= $plan->max_products) {
+                    throw \Illuminate\Validation\ValidationException::withMessages(['new_name' => "Your plan allows {$plan->max_products} products."]);
+                }
+                $sku = DocumentNumber::next(Product::class, 'sku', 'NEW');
+                $product = Product::create([
+                    'name' => trim($data['new_name']), 'sku' => $sku, 'barcode' => $sku, 'category_id' => $data['new_category_id'] ?? null,
+                    'cost_price' => $data['unit_cost'], 'price' => $data['new_price'], 'tax_rate' => 0, 'alert_quantity' => 0, 'is_active' => true,
+                ]);
+                \App\Models\AuditLog::record('product.created', $product, "New medicine from market purchase: {$product->name}");
+                $data['product_id'] = $product->id;
+            }
             $supplier = ! empty($data['supplier_id']) ? Supplier::find($data['supplier_id'])
                 : (Supplier::where('is_local', true)->orderBy('id')->first() && empty($data['supplier_name'])
                     ? Supplier::where('is_local', true)->orderBy('id')->first()

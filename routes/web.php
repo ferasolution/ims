@@ -137,6 +137,14 @@ Route::middleware(['auth', 'tenant'])
             Route::get('/suppliers/{id}/statement', [$P.'StatementController', 'supplier'])->name('statement.supplier')->middleware('can:suppliers.view');
             Route::post('/customers/{id}/payment', [$P.'StatementController', 'customerPay'])->name('statement.customer.pay')->middleware('can:sales.create');
             Route::post('/suppliers/{id}/payment', [$P.'StatementController', 'supplierPay'])->name('statement.supplier.pay')->middleware('can:purchases.create');
+
+            // owner-only undo / corrections (owner checked inside)
+            Route::delete('/payments/{payment}', [$P.'CorrectionController', 'payment'])->name('correct.payment');
+            Route::post('/purchases/{purchase}/cancel', [$P.'CorrectionController', 'cancelPurchase'])->name('correct.purchase');
+            Route::post('/purchases/{purchase}/supplier', [$P.'CorrectionController', 'purchaseSupplier'])->name('correct.purchase.supplier');
+            Route::delete('/drawings/{drawing}', [$P.'CorrectionController', 'drawing'])->name('correct.drawing');
+            Route::delete('/account-entries/{entry}', [$P.'CorrectionController', 'entry'])->name('correct.entry');
+            Route::post('/pos/price', [$P.'CorrectionController', 'price'])->name('pos.price')->middleware('can:pos.view');
         });
 
         // POS
@@ -150,6 +158,8 @@ Route::middleware(['auth', 'tenant'])
         Route::get('/products/search', [Controllers\ProductController::class, 'search'])->name('products.search');
         Route::get('/products/labels', [Controllers\ProductController::class, 'labels'])->name('products.labels')->middleware('can:products.view');
         Route::get('/products/export', [Controllers\ProductController::class, 'export'])->name('products.export')->middleware('can:products.view');
+        Route::get('/products/import-template', [Controllers\ProductImportController::class, 'template'])->name('products.import.template')->middleware('can:products.create');
+        Route::post('/products/import', [Controllers\ProductImportController::class, 'store'])->name('products.import')->middleware('can:products.create');
         Route::get('/products', [Controllers\ProductController::class, 'index'])->name('products.index')->middleware('can:products.view');
         Route::get('/products/create', [Controllers\ProductController::class, 'create'])->name('products.create')->middleware('can:products.create');
         Route::post('/products', [Controllers\ProductController::class, 'store'])->name('products.store')->middleware('can:products.create');

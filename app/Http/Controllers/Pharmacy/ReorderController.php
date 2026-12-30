@@ -12,9 +12,10 @@ use Inertia\Inertia;
  */
 class ReorderController extends Controller
 {
-    public function index()
+    public function index(\Illuminate\Http\Request $request)
     {
         $branchId = $this->branchId();
+        $builder = $this->builder($request, $branchId);
         $rows = Product::query()->where('products.is_active', true)
             ->leftJoin('stocks', fn ($j) => $j->on('stocks.product_id', '=', 'products.id')->where('stocks.branch_id', '=', $branchId))
             ->whereRaw('COALESCE(stocks.quantity,0) <= products.alert_quantity')
@@ -39,7 +40,34 @@ class ReorderController extends Controller
 
         return Inertia::render('Pharmacy/Reorder', [
             'groups' => $groups,
+            'builder' => $builder,
+            'filters' => $request->only('category_id', 'brand_id', 'low'),
+            'categories' => \App\Models\Category::orderBy('name')->get(['id', 'name']),
+            'brands' => \App\Models\Brand::orderBy('name')->get(['id', 'name']),
+            'suppliers' => Supplier::orderBy('name')->get(['id', 'name', 'company', 'phone']),
             'shop' => ['name' => $this->tenant()->name, 'phone' => $this->tenant()->phone, 'country' => $this->setting('whatsapp_country_code', '92')],
         ]);
+    }
+
+    /** Order sheet for one company and/or category: every item with its stock, to pick quantities from. */
+    protected function builder(\Illuminate\Http\Request $request, int $branchId): ?array
+    {
+        $cat = $request->integer('category_id') ?: null;
+        $brand = $request->integer('brand_id') ?: null;
+        if (! $cat && ! $brand) {
+            return null;
+        }
+        $rows = Product::query()->where('products.is_active', true)
+            ->when($cat, fn ($q) => $q->where('products.category_id', $cat))
+            ->when($brand, fn ($q) => $q->where('products.brand_id', $brand))
+            ->leftJoin('stocks', fn ($j) => $j->on('stocks.product_id', '=', 'products.id')->where('stocks.branch_id', '=', $branchId))
+            ->when($request->boolean('low'), fn ($q) => $q->whereRaw('COALESCE(stocks.quantity,0) <= products.alert_quantity'))
+            ->select('products.id', 'products.name', 'products.potency', 'products.sku', 'products.alert_quantity', 'products.reorder_quantity', 'products.cost_price', 'products.price')
+            ->selectRaw('COALESCE(stocks.quantity,0) as stock')
+            ->orderBy('products.name')->limit(2000)->get()
+            ->map(fn ($p) => $p->toArray() + ['suggest' => $p->stock <= $p->alert_quantity
+                ? round(max($p->reorder_quantity > 0 ? $p->reorder_quantity : 1, $p->alert_quantity - $p->stock), 2) : 0]);
+
+        return ['rows' => $rows->values()->all(), 'count' => $rows->count()];
     }
 }

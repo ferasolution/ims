@@ -118,12 +118,12 @@ class StockService
                 $batch->quantity = round($batch->quantity + $qty, 4);
                 $batch->save();
             } else {
-                \App\Models\ProductBatch::create([
+                $batch = \App\Models\ProductBatch::create([
                     'product_id' => $productId, 'branch_id' => $branchId, 'batch_no' => $no, 'mfg_date' => $mfg, 'exp_date' => $exp,
                     'quantity' => $qty, 'cost' => $b['cost'] ?? 0, 'purchase_id' => $b['purchase_id'] ?? null,
                 ]);
             }
-            $added[] = ['batch_no' => $no, 'mfg_date' => $mfg, 'exp_date' => $exp, 'qty' => $qty];
+            $added[] = ['batch_id' => $batch->id, 'batch_no' => $no, 'mfg_date' => $mfg, 'exp_date' => $exp, 'qty' => $qty];
         }
 
         return $added;

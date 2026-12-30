@@ -48,9 +48,10 @@ import { qty, useCurrency, usePermissions } from '@/lib/format';
 export default function StockIndex({ rows, summary, byBranch, filters, categories }) {
     const fmt = useCurrency();
     const can = usePermissions();
-    const { tenant } = usePage().props;
+    const { tenant, auth } = usePage().props;
+    const owner = !!auth?.user?.is_owner;
     const branches = tenant.branches;
-    const quick = !!tenant.settings?.stock_quick_edit && can('adjustments.create');
+    const quick = !!tenant.settings?.stock_quick_edit && owner; // only the owner edits stock here
     const [qtys, setQtys] = useState({});
     const qtyOf = (pid, bid) => qtys[`${pid}-${bid}`] ?? byBranch[pid]?.[bid] ?? 0;
 
@@ -61,7 +62,7 @@ export default function StockIndex({ rows, summary, byBranch, filters, categorie
                 subtitle={`Quantities for ${tenant.branch?.name}, with every branch side by side.`}
                 actions={
                     <>
-                        {can('settings.edit') && (
+                        {owner && (
                             <Button variant={tenant.settings?.stock_quick_edit ? 'success' : 'secondary'} icon={Pencil} onClick={() => router.post(route('stock.quick-edit'), {}, { preserveScroll: true })}>
                                 Quick stock edit: {tenant.settings?.stock_quick_edit ? 'ON' : 'OFF'}
                             </Button>

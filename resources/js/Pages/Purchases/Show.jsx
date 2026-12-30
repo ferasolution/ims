@@ -1,16 +1,26 @@
 import { router, usePage } from '@inertiajs/react';
-import { PackageCheck, Printer, Wallet } from 'lucide-react';
+import { PackageCheck, Printer, Undo2, Wallet, XCircle } from 'lucide-react';
 import { useState } from 'react';
 import AppLayout from '@/Layouts/AppLayout';
 import PaymentModal from '@/Components/PaymentModal';
-import { Button, Card, ConfirmDelete, PageHeader, StatusBadge, Table } from '@/Components/ui';
+import { Button, Card, ConfirmDelete, Modal, PageHeader, Select, StatusBadge, Table } from '@/Components/ui';
 import { date, label, qty, useCurrency, usePermissions } from '@/lib/format';
 
-export default function PurchaseShow({ purchase }) {
+export default function PurchaseShow({ purchase, suppliers = [] }) {
     const fmt = useCurrency();
     const can = usePermissions();
-    const { tenant } = usePage().props;
+    const { tenant, auth } = usePage().props;
+    const owner = !!auth?.user?.is_owner && tenant.business_type === 'pharmacy';
     const [pay, setPay] = useState(false);
+    const [moveTo, setMoveTo] = useState(null);
+    const cancel = () => {
+        if (confirm(`Cancel purchase ${purchase.reference}? Its stock comes back out, and its payments and supplier balance are removed.`)) {
+            router.post(route('ph.correct.purchase', purchase.id));
+        }
+    };
+    const undoPay = (p) => {
+        if (confirm(`Remove payment of ${fmt(p.amount)}?`)) router.delete(route('ph.correct.payment', p.id), { preserveScroll: true });
+    };
     const due = Math.max(0, purchase.grand_total - purchase.paid_amount);
 
     return (
@@ -26,7 +36,9 @@ export default function PurchaseShow({ purchase }) {
                             {can('purchases.edit') && purchase.status === 'ordered' && (
                                 <Button variant="success" icon={PackageCheck} onClick={() => router.post(route('purchases.receive', purchase.id), {}, { preserveScroll: true })}>Receive goods</Button>
                             )}
-                            {can('purchases.delete') && purchase.status === 'ordered' && <ConfirmDelete url={route('purchases.destroy', purchase.id)} />}
+                            {can('purchases.delete') && purchase.status === 'ordered' && !owner && <ConfirmDelete url={route('purchases.destroy', purchase.id)} />}
+                            {owner && <Button variant="secondary" onClick={() => setMoveTo(String(purchase.supplier_id))}>Change supplier</Button>}
+                            {owner && <Button variant="danger" icon={XCircle} onClick={cancel}>Cancel purchase</Button>}
                         </>
                     }
                 />
@@ -90,7 +102,7 @@ export default function PurchaseShow({ purchase }) {
                                 {purchase.payments.map((p) => (
                                     <li key={p.id} className="flex justify-between px-5 py-3 text-sm">
                                         <div><div className="font-medium">{date(p.paid_on)}</div><div className="text-xs text-slate-500">{label(p.method)} {p.note && `· ${p.note}`}</div></div>
-                                        <div className="font-semibold">{fmt(p.amount)}</div>
+                                        <div className="text-right font-semibold">{fmt(p.amount)}{owner && <button type="button" onClick={() => undoPay(p)} className="ml-2 inline-flex items-center gap-0.5 text-xs text-rose-600 hover:underline"><Undo2 className="h-3 w-3" /> Undo</button>}</div>
                                     </li>
                                 ))}
                             </ul>
@@ -109,6 +121,16 @@ export default function PurchaseShow({ purchase }) {
                     methods={[{ value: 'bank', label: 'Bank / ACH' }, { value: 'check', label: 'Check' }, { value: 'card', label: 'Card' }, { value: 'cash', label: 'Cash' }]}
                 />
             )}
+            <Modal open={moveTo !== null} onClose={() => setMoveTo(null)} title="Change supplier" size="sm">
+                <div className="space-y-4">
+                    <p className="text-sm text-slate-600">Booked to the wrong party? Pick the right supplier. The bill and its payments move to that supplier's ledger.</p>
+                    <Select label="Supplier" value={moveTo ?? ''} onChange={(e) => setMoveTo(e.target.value)} options={suppliers.map((x) => ({ value: String(x.id), label: x.company || x.name }))} />
+                    <div className="flex justify-end gap-2">
+                        <Button variant="secondary" onClick={() => setMoveTo(null)}>Cancel</Button>
+                        <Button onClick={() => router.post(route('ph.correct.purchase.supplier', purchase.id), { supplier_id: moveTo }, { preserveScroll: true, onSuccess: () => setMoveTo(null) })}>Save</Button>
+                    </div>
+                </div>
+            </Modal>
         </AppLayout>
     );
 }

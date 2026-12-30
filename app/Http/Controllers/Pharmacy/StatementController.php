@@ -29,14 +29,14 @@ class StatementController extends Controller
             $rows->push(['date' => $c->created_at->copy()->startOfDay(), 'type' => 'Opening balance', 'ref' => null, 'id' => null, 'debit' => max(0, $ob), 'credit' => max(0, -$ob), 'days' => null, 'opening' => true]);
         }
         foreach (Payment::where('payable_type', Customer::class)->where('payable_id', $id)->get() as $p) {
-            $rows->push(['date' => Carbon::parse($p->paid_on)->endOfDay(), 'type' => 'Received on account ('.$p->method.')', 'ref' => $p->note, 'id' => null, 'debit' => 0.0, 'credit' => (float) $p->amount, 'days' => null]);
+            $rows->push(['date' => Carbon::parse($p->paid_on)->endOfDay(), 'type' => 'Received on account ('.$p->method.')', 'ref' => $p->note, 'id' => null, 'debit' => 0.0, 'credit' => (float) $p->amount, 'days' => null, 'pay_id' => $p->id]);
         }
         foreach ($sales as $s) {
             $rows->push(['date' => $s->sale_date, 'type' => 'Invoice', 'ref' => $s->invoice_no, 'id' => $s->id, 'debit' => (float) $s->grand_total, 'credit' => 0.0,
                 'days' => $s->payment_status !== 'paid' ? (int) Carbon::parse($s->sale_date)->startOfDay()->diffInDays(now()->startOfDay()) : null]);
         }
         foreach (Payment::where('payable_type', Sale::class)->whereIn('payable_id', $sales->pluck('id'))->get() as $p) {
-            $rows->push(['date' => Carbon::parse($p->paid_on)->endOfDay(), 'type' => 'Payment ('.$p->method.')', 'ref' => $sales->firstWhere('id', $p->payable_id)?->invoice_no, 'id' => $p->payable_id, 'debit' => 0.0, 'credit' => (float) $p->amount, 'days' => null]);
+            $rows->push(['date' => Carbon::parse($p->paid_on)->endOfDay(), 'type' => 'Payment ('.$p->method.')', 'ref' => $sales->firstWhere('id', $p->payable_id)?->invoice_no, 'id' => $p->payable_id, 'debit' => 0.0, 'credit' => (float) $p->amount, 'days' => null, 'pay_id' => $p->id]);
         }
         foreach (SaleReturn::whereIn('sale_id', $sales->pluck('id'))->get() as $r) {
             $rows->push(['date' => Carbon::parse($r->return_date)->endOfDay(), 'type' => 'Return', 'ref' => $r->reference, 'id' => $r->sale_id, 'debit' => 0.0, 'credit' => (float) $r->total, 'days' => null]);
@@ -55,14 +55,14 @@ class StatementController extends Controller
             $rows->push(['date' => $s->created_at->copy()->startOfDay(), 'type' => 'Opening balance', 'ref' => null, 'id' => null, 'debit' => max(0, -$ob), 'credit' => max(0, $ob), 'days' => null, 'opening' => true]);
         }
         foreach (Payment::where('payable_type', Supplier::class)->where('payable_id', $id)->get() as $pay) {
-            $rows->push(['date' => Carbon::parse($pay->paid_on)->endOfDay(), 'type' => 'Paid on account ('.$pay->method.')', 'ref' => $pay->note, 'id' => null, 'debit' => (float) $pay->amount, 'credit' => 0.0, 'days' => null]);
+            $rows->push(['date' => Carbon::parse($pay->paid_on)->endOfDay(), 'type' => 'Paid on account ('.$pay->method.')', 'ref' => $pay->note, 'id' => null, 'debit' => (float) $pay->amount, 'credit' => 0.0, 'days' => null, 'pay_id' => $pay->id]);
         }
         foreach ($purchases as $p) {
             $rows->push(['date' => Carbon::parse($p->purchase_date), 'type' => 'Purchase', 'ref' => $p->reference, 'id' => $p->id, 'debit' => 0.0, 'credit' => (float) $p->grand_total,
                 'days' => $p->payment_status !== 'paid' ? (int) Carbon::parse($p->purchase_date)->startOfDay()->diffInDays(now()->startOfDay()) : null]);
         }
         foreach (Payment::where('payable_type', Purchase::class)->whereIn('payable_id', $purchases->pluck('id'))->get() as $pay) {
-            $rows->push(['date' => Carbon::parse($pay->paid_on)->endOfDay(), 'type' => 'Payment ('.$pay->method.')', 'ref' => $purchases->firstWhere('id', $pay->payable_id)?->reference, 'id' => $pay->payable_id, 'debit' => (float) $pay->amount, 'credit' => 0.0, 'days' => null]);
+            $rows->push(['date' => Carbon::parse($pay->paid_on)->endOfDay(), 'type' => 'Payment ('.$pay->method.')', 'ref' => $purchases->firstWhere('id', $pay->payable_id)?->reference, 'id' => $pay->payable_id, 'debit' => (float) $pay->amount, 'credit' => 0.0, 'days' => null, 'pay_id' => $pay->id]);
         }
 
         return $this->render('supplier', $s->toArray(), $rows);
@@ -71,7 +71,7 @@ class StatementController extends Controller
     protected function render(string $kind, array $party, $rows)
     {
         $run = 0.0;
-        // oldest first, newest at the bottom; the opening balance always leads
+        // running balance is worked out oldest first (opening balance leads) ...
         $sorted = $rows->sortBy(fn ($r) => [empty($r['opening']) ? 1 : 0, Carbon::parse($r['date'])->timestamp])->values()->map(function ($r) use (&$run, $kind) {
             // Customer: debit increases what they owe. Supplier: credit increases what we owe.
             $run = round($run + ($kind === 'customer' ? $r['debit'] - $r['credit'] : $r['credit'] - $r['debit']), 2);
@@ -81,7 +81,8 @@ class StatementController extends Controller
 
         $accounts = \App\Models\Account::where('is_active', true)->orderBy('id')->get(['id', 'name', 'type']);
 
-        return Inertia::render('Pharmacy/Statement', ['kind' => $kind, 'party' => $party, 'rows' => $sorted->values(), 'balance' => $run,
+        // ... then shown newest first, so today's entries are on top (client asked, 31 Dec)
+        return Inertia::render('Pharmacy/Statement', ['kind' => $kind, 'party' => $party, 'rows' => $sorted->reverse()->values(), 'balance' => $run,
             'oldest' => $sorted->whereNotNull('days')->max('days'), 'accounts' => $accounts]);
     }
 
