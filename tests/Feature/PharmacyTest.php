@@ -224,7 +224,9 @@ class PharmacyTest extends TestCase
         ProductBatch::where('product_id', $product->id)->where('branch_id', $shopId)->update(['created_at' => now()->subDays(30)]);
         $stockNow = (float) Stock::where('product_id', $product->id)->where('branch_id', $shopId)->value('quantity');
         app(\App\Services\StockService::class)->move($product->id, $shopId, 5, 'purchase', 'TEST', batches: [['batch_no' => 'NEWER', 'exp_date' => now()->addMonths(2)->toDateString(), 'qty' => 5]]);
-        $oldest = ProductBatch::where('product_id', $product->id)->where('branch_id', $shopId)->where('quantity', '>', 0)->orderBy('created_at')->orderBy('id')->first();
+        // same order the stock service uses: arrival date, then expiry (none last), then id
+        $oldest = ProductBatch::where('product_id', $product->id)->where('branch_id', $shopId)->where('quantity', '>', 0)->get()
+            ->sortBy(fn ($b) => [$b->created_at?->timestamp ?? 0, $b->exp_date ? $b->exp_date->timestamp : PHP_INT_MAX, $b->id])->first();
         $customer = Customer::create(['name' => 'Ledger Customer', 'phone' => '0300-9998887']);
         app(Tenancy::class)->set(null);
 
