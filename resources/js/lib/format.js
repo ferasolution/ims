@@ -4,14 +4,17 @@ export function useCurrency() {
     const { tenant } = usePage().props;
     const symbol = tenant?.settings?.currency_symbol ?? '$';
     const dp = Number(tenant?.settings?.currency_decimals ?? 2);
-    return (value) => money(value, symbol, dp);
+    // show_paisa: whole amounts stay clean, but 153.75 is shown as 153.75 instead of being rounded to 154
+    const min = tenant?.settings?.show_paisa ? 0 : dp;
+    const max = tenant?.settings?.show_paisa ? Math.max(dp, 2) : dp;
+    return (value) => money(value, symbol, min, max);
 }
 
-export function money(value, symbol = '$', dp = 2) {
+export function money(value, symbol = '$', dp = 2, maxDp = dp) {
     const n = Number(value || 0);
     const sign = n < 0 ? '-' : '';
     const sep = symbol.length > 1 ? ' ' : '';
-    return `${sign}${symbol}${sep}${Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: dp, maximumFractionDigits: dp })}`;
+    return `${sign}${symbol}${sep}${Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: dp, maximumFractionDigits: maxDp })}`;
 }
 
 /** Grams with jeweller precision. */

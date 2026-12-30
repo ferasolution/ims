@@ -41,9 +41,10 @@ export default function Dashboard({ stats, chart, topProducts, lowStock, payment
                 </>
             )}
 
-            <div className="mt-4 grid gap-4 sm:grid-cols-3">
+            <div className={`mt-4 grid gap-4 sm:grid-cols-2 ${pharmacy ? 'xl:grid-cols-4' : 'xl:grid-cols-3'}`}>
                 <StatCard label="Purchases this month" value={fmt(stats.month_purchases)} icon={Truck} tone="amber" />
-                <StatCard label="Customer receivables" value={fmt(stats.receivables)} hint="Unpaid invoice balances" icon={Wallet} tone="rose" />
+                <StatCard label="Customer receivables" value={fmt(stats.receivables)} hint={pharmacy ? 'All customers, incl. opening balances' : 'Unpaid invoice balances'} icon={Wallet} tone="rose" />
+                {pharmacy && <Link href={route('ph.reports.index', { type: 'suppliers' })}><StatCard label="Supplier payables" value={fmt(pharmacy.supplier_due)} hint="All suppliers, incl. opening balances" icon={Truck} tone="rose" /></Link>}
                 <StatCard label="Low stock items" value={tenant.low_stock_count} hint="At or below alert level" icon={AlertTriangle} tone="amber" />
             </div>
 

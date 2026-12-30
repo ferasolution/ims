@@ -492,4 +492,21 @@ class PharmacyTest extends TestCase
         $this->get($this->s.'/pharmacy/activity')->assertForbidden();
         $this->get($this->s.'/pos')->assertOk();
     }
+
+    public function test_party_lists_and_dashboard_include_opening_balance(): void
+    {
+        $this->as();
+        $this->post($this->s.'/suppliers', ['name' => 'Opening Supplier', 'opening_balance' => 7823])->assertRedirect();
+        $this->post($this->s.'/customers', ['name' => 'Opening Customer', 'opening_balance' => 500])->assertRedirect();
+
+        $sup = $this->get($this->s.'/suppliers?search=Opening+Supplier')->assertOk()->viewData('page')['props']['parties']['data'][0];
+        $this->assertEquals(7823, $sup['balance_due']);
+        $cus = $this->get($this->s.'/customers?search=Opening+Customer')->assertOk()->viewData('page')['props']['parties']['data'][0];
+        $this->assertEquals(500, $cus['balance_due']);
+
+        $page = $this->get($this->s.'/dashboard')->assertOk()->viewData('page')['props'];
+        $this->assertGreaterThanOrEqual(500, $page['stats']['receivables']);
+        $this->assertGreaterThanOrEqual(7823, $page['pharmacy']['supplier_due']);
+        $this->assertTrue($page['tenant']['settings']['show_paisa']);
+    }
 }

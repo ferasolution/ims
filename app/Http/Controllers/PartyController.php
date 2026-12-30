@@ -28,11 +28,13 @@ abstract class PartyController extends Controller
             ->orderBy('name')->paginate(20)->withQueryString();
 
         $totals = $this->totalsQuery(collect($parties->items())->pluck('id')->all());
-        $parties->getCollection()->transform(function ($p) use ($totals) {
+        $ledger = $this->tenant()->isPharmacy();
+        $parties->getCollection()->transform(function ($p) use ($totals, $ledger, $model) {
             $t = $totals[$p->id] ?? null;
             $p->orders_count = (int) ($t->c ?? 0);
             $p->orders_total = (float) ($t->total ?? 0);
-            $p->balance_due = (float) ($t->due ?? 0);
+            // pharmacy: full ledger balance, so opening balances and on-account payments count too
+            $p->balance_due = $ledger ? (float) $model::ledgerBalance($p->id) : (float) ($t->due ?? 0);
 
             return $p;
         });

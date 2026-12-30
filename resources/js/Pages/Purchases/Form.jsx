@@ -101,7 +101,7 @@ export default function PurchaseForm({ suppliers, nextReference }) {
                             <div className="grid grid-cols-2 gap-3">
                                 <Input label="Amount paid" type="number" step="0.01" value={data.paid_amount} onChange={(e) => setData('paid_amount', e.target.value)} />
                                 <Select label="Method" value={data.payment_method} onChange={(e) => setData('payment_method', e.target.value)} options={pharmacy
-                                    ? [{ value: 'cash', label: 'Cash' }, { value: 'bank', label: 'Bank' }, { value: 'mobile', label: 'JazzCash / Easypaisa' }, { value: 'check', label: 'Cheque' }]
+                                    ? [{ value: 'cash', label: 'Cash' }, { value: 'bank', label: 'Bank' }, { value: 'mobile', label: 'Wallet payment' }, { value: 'check', label: 'Cheque' }]
                                     : [{ value: 'bank', label: 'Bank / ACH' }, { value: 'check', label: 'Check' }, { value: 'card', label: 'Card' }, { value: 'cash', label: 'Cash' }]} />
                             </div>
                             <button type="button" className="text-xs font-semibold text-brand-600 hover:underline" onClick={() => setData('paid_amount', total.toFixed(2))}>Mark as fully paid</button>

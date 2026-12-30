@@ -54,7 +54,7 @@ export default function Statement({ kind, party, rows, balance, oldest, accounts
                     <p className="rounded-lg bg-slate-50 px-3 py-2 text-sm">{customer ? 'Customer owes' : 'We owe'}: <b>{fmt(balance)}</b>. The payment reduces the whole balance, oldest first (opening balance, then old bills).</p>
                     <Input label="Amount" value={f.data.amount} onChange={(e) => f.setData('amount', e.target.value.replace(/[^0-9.]/g, ''))} error={f.errors.amount} autoFocus />
                     <div className="grid grid-cols-2 gap-3">
-                        <Select label="Method" value={f.data.method} onChange={(e) => f.setData('method', e.target.value)} options={[{ value: 'cash', label: 'Cash' }, { value: 'bank', label: 'Bank' }, { value: 'mobile', label: 'JazzCash / Easypaisa' }, { value: 'check', label: 'Cheque' }]} />
+                        <Select label="Method" value={f.data.method} onChange={(e) => f.setData('method', e.target.value)} options={[{ value: 'cash', label: 'Cash' }, { value: 'bank', label: 'Bank' }, { value: 'mobile', label: 'Wallet payment' }, { value: 'check', label: 'Cheque' }]} />
                         <Input label="Date" type="date" value={f.data.paid_on} onChange={(e) => f.setData('paid_on', e.target.value)} error={f.errors.paid_on} />
                     </div>
                     <Input label="Note" value={f.data.note} onChange={(e) => f.setData('note', e.target.value)} />

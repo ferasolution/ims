@@ -196,7 +196,7 @@ export default function ClinicDesk({ branch, doctors, myDoctorId, customers, pro
                 <div className="flex justify-between border-t border-slate-100 pt-2 text-2xl font-bold"><span>Total</span><span>{fmt(total)}</span></div>
             </div>
             <div className="mt-4 grid grid-cols-2 gap-2">
-                {[['cash', 'Cash'], ['mobile', 'JazzCash / Easypaisa'], ['card', 'Card'], ['bank', 'Bank']].map(([k, l]) => (
+                {[['cash', 'Cash'], ['mobile', 'Wallet payment'], ['card', 'Card'], ['bank', 'Bank']].map(([k, l]) => (
                     <button type="button" key={k} onClick={() => setData('payment_method', k)} className={cx('rounded-lg border-2 px-2 py-2 text-xs font-semibold', data.payment_method === k ? 'border-sky-600 bg-sky-50 text-sky-800' : 'border-slate-200 text-slate-600')}>{l}</button>
                 ))}
             </div>

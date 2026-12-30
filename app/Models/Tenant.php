@@ -65,6 +65,7 @@ class Tenant extends Model
         'currency_decimals' => 0,
         'timezone' => 'Asia/Karachi',
         'default_tax_rate' => 0,
+        'show_paisa' => true,
         'invoice_prefix' => 'SH',
         'purchase_prefix' => 'PO',
         'visit_prefix' => 'CL',

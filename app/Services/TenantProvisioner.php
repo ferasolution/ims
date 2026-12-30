@@ -223,7 +223,7 @@ class TenantProvisioner
             foreach ([['Bottle', 'btl'], ['Piece', 'pc'], ['Pack', 'pk'], ['Box', 'box'], ['Tube', 'tube'], ['Milliliter', 'ml'], ['Tablet', 'tab'], ['Gram', 'g']] as [$n, $sn]) {
                 Unit::create(['tenant_id' => $tenant->id, 'name' => $n, 'short_name' => $sn]);
             }
-            foreach ([['Cash in Hand', 'cash', true], ['Bank Account', 'bank', true], ['JazzCash / Easypaisa', 'wallet', true]] as [$n, $t, $d]) {
+            foreach ([['Cash in Hand', 'cash', true], ['Bank Account', 'bank', true], ['Wallet payment', 'wallet', true]] as [$n, $t, $d]) {
                 \App\Models\Account::create(['tenant_id' => $tenant->id, 'name' => $n, 'type' => $t, 'is_default' => $d, 'opening_balance' => 0]);
             }
             \App\Models\Partner::create(['tenant_id' => $tenant->id, 'name' => $admin['name'], 'role' => 'owner', 'share_percent' => 100]);

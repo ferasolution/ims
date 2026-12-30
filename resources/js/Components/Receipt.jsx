@@ -31,7 +31,8 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 /** Pharmacy bill in the shop's own counter format (party, codes, Dis%, overall balance, amount in words, terms). */
 function PharmacyReceipt({ sale, tenant }) {
     const dp = Number(tenant?.settings?.currency_decimals ?? 0);
-    const n = (v) => Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: dp, maximumFractionDigits: dp });
+    const paisa = !!tenant?.settings?.show_paisa;
+    const n = (v) => Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: paisa ? 0 : dp, maximumFractionDigits: paisa ? Math.max(dp, 2) : dp });
     const d = new Date(sale.sale_date);
     const date = `${two(d.getDate())}-${MONTHS[d.getMonth()]}-${d.getFullYear()}`;
     const time = `${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`;

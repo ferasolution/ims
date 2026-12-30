@@ -99,6 +99,8 @@ class DashboardController extends Controller
 
         $pharmacy = null;
         if ($this->tenant()->isPharmacy()) {
+            // receivables include opening balances, on-account payments and returns
+            $stats['receivables'] = (float) app(\App\Services\Pharmacy\PharmacyReports::class)->customerAging()['total'];
             $days = (int) $this->setting('expiry_alert_days', 90);
             $visits = \App\Models\ClinicVisit::completed()->whereDate('visit_date', now()->toDateString())
                 ->selectRaw("COUNT(*) as n, SUM(CASE WHEN type='consultation' THEN 1 ELSE 0 END) as consults, COALESCE(SUM(fee),0) as fees, COALESCE(SUM(total),0) as total, COALESCE(SUM(doctor_share),0) as doctor")->first();
