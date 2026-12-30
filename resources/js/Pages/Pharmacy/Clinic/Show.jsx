@@ -4,6 +4,7 @@ import AppLayout from '@/Layouts/AppLayout';
 import { Badge, Button, PageHeader } from '@/Components/ui';
 import { date, dateTime, qty, useCurrency, usePermissions } from '@/lib/format';
 import { visitMessage, waLink } from '@/lib/whatsapp';
+import { printNode } from '@/Components/Receipt';
 
 const Line = () => <div className="my-3 border-t border-dashed border-slate-400" />;
 const Row = ({ l, v, b }) => <div className="flex justify-between gap-4"><span>{l}</span><span className={b ? 'font-bold' : 'text-right'}>{v}</span></div>;
@@ -45,7 +46,7 @@ export default function ClinicVisitShow({ visit }) {
                     back={route('ph.clinic.index')}
                     actions={
                         <>
-                            <Button variant="secondary" icon={Printer} onClick={() => window.print()}>{waiting ? 'Print token' : 'Print bill'}</Button>
+                            <Button variant="secondary" icon={Printer} onClick={() => printNode('.clinic-slip')}>{waiting ? 'Print token' : 'Print bill'}</Button>
                             {waiting && can('clinic.create') && (
                                 <>
                                     <Button variant="ghost" className="text-rose-600" icon={XCircle} onClick={() => confirm('Patient left without checkout? This cancels the token.') && router.post(route('ph.clinic.cancel', visit.id))}>Cancel</Button>
@@ -62,7 +63,7 @@ export default function ClinicVisitShow({ visit }) {
             </div>
 
             {waiting || cancelled ? (
-                <div className="print-area card mx-auto max-w-sm p-6 font-mono text-sm">
+                <div className="clinic-slip mx-auto w-[272px] bg-white px-1 py-2 font-mono text-[11px] leading-snug text-black shadow-sm ring-1 ring-slate-200">
                     {header}
                     <Line />
                     <div className="text-center">
@@ -84,7 +85,7 @@ export default function ClinicVisitShow({ visit }) {
                     {cancelled && <div className="mt-3 text-center"><Badge color="red">Cancelled</Badge></div>}
                 </div>
             ) : (
-                <div className="print-area card mx-auto max-w-md p-6 font-mono text-sm">
+                <div className="clinic-slip mx-auto w-[272px] bg-white px-1 py-2 font-mono text-[11px] leading-snug text-black shadow-sm ring-1 ring-slate-200">
                     {header}
                     <Line />
                     <Row l="Bill" v={<b>{visit.visit_no}</b>} />

@@ -438,6 +438,30 @@ class PharmacyTest extends TestCase
         }
     }
 
+    public function test_profit_uses_market_purchase_cost_of_the_batch_sold(): void
+    {
+        $this->as();
+        $this->tenantScope();
+        $shopId = $this->owner->branch_id;
+        $product = Product::whereHas('stocks', fn ($q) => $q->where('branch_id', $shopId))->where('price', '>', 300)->firstOrFail();
+        $product->update(['cost_price' => 170]);
+        ProductBatch::where('product_id', $product->id)->update(['quantity' => 0]);
+        Stock::where('product_id', $product->id)->update(['quantity' => 0]);
+        app(Tenancy::class)->set(null);
+
+        $this->postJson($this->s.'/pharmacy/market-purchase', ['product_id' => $product->id, 'quantity' => 1, 'unit_cost' => 250])->assertOk();
+        $sale = $this->postJson($this->s.'/pos', ['items' => [['product_id' => $product->id, 'quantity' => 1, 'unit_price' => $product->price]], 'payment_method' => 'cash', 'paid_amount' => $product->price])->assertOk();
+
+        $this->tenantScope();
+        $item = \App\Models\SaleItem::where('sale_id', $sale->json('sale.id'))->first();
+        $this->assertEquals(250, (float) $item->cost_price);
+        $this->assertEquals(250, (float) \App\Models\Sale::find($sale->json('sale.id'))->cost_total);
+        $this->assertEquals(170, (float) Product::find($product->id)->cost_price); // company cost unchanged
+        app(Tenancy::class)->set(null);
+        $this->get($this->s.'/reports/products')->assertOk();
+        $this->get($this->s.'/pharmacy/clinic/desk')->assertOk();
+    }
+
     public function test_market_purchase_expense_partners_and_write_off(): void
     {
         $this->as();

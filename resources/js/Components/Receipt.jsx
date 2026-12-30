@@ -187,7 +187,12 @@ export default function Receipt({ sale, tenant }) {
 }
 
 export function printReceipt() {
-    const node = document.querySelector('.receipt');
+    printNode('.receipt');
+}
+
+/** Prints one element on its own 80mm page (thermal printer), not the whole screen. */
+export function printNode(selector) {
+    const node = document.querySelector(selector);
     if (!node) return;
     const w = window.open('', 'receipt', 'width=380,height=640');
     const css = Array.from(document.querySelectorAll('link[rel="stylesheet"], style')).map((n) => n.outerHTML).join('');

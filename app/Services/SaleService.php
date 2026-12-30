@@ -103,12 +103,21 @@ class SaleService
                 'notes' => $data['notes'] ?? null,
             ]);
 
+            $realCost = 0.0;
             foreach ($lines as $line) {
                 $movement = $this->stock->move(
                     $line['product_id'], $sale->branch_id, -$line['quantity'], 'sale', $sale->invoice_no, $sale,
                     userId: $sale->user_id, at: $data['sale_date'] ?? null,
                 );
+                // cost of what was actually sold: each batch's own purchase cost (e.g. a market purchase at a higher rate),
+                // falling back to the item's cost price for batches without one (opening stock)
+                $unitCost = $this->batchUnitCost($movement->batches ?: [], (float) $line['cost_price'], (float) $line['quantity']);
+                $line['cost_price'] = $unitCost;
+                $realCost += round($unitCost * $line['quantity'], 2);
                 $sale->items()->create($line + ['batch_info' => $movement->batches ?: null]);
+            }
+            if (abs($realCost - $cost) > 0.001) {
+                $sale->forceFill(['cost_total' => round($realCost, 2)])->saveQuietly();
             }
 
             if ($paid > 0) {
@@ -128,5 +137,24 @@ class SaleService
 
             return $sale;
         });
+    }
+
+    /** Weighted cost per unit of the batches a sale line took from. */
+    protected function batchUnitCost(array $taken, float $fallback, float $qty): float
+    {
+        if (! $taken || $qty <= 0) {
+            return $fallback;
+        }
+        $ids = array_filter(array_column($taken, 'batch_id'));
+        $costs = $ids ? \App\Models\ProductBatch::whereIn('id', $ids)->pluck('cost', 'id') : collect();
+        $total = 0.0;
+        $q = 0.0;
+        foreach ($taken as $t) {
+            $c = (float) ($costs[$t['batch_id'] ?? 0] ?? 0);
+            $total += (float) $t['qty'] * ($c > 0 ? $c : $fallback);
+            $q += (float) $t['qty'];
+        }
+
+        return $q > 0 ? round($total / $q, 4) : $fallback;
     }
 }
